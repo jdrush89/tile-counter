@@ -23,7 +23,7 @@ import {
   type DailyChallengeAttempts,
 } from '@/lib/daily-challenge-storage'
 import type { Tally, TallyEvent, DailyTallyNote } from '@/lib/account-data'
-import { applyHistoryEdits, type HistoryEdits } from '@/lib/history'
+import { applyHistoryEdits, searchHistory, type HistoryEdits } from '@/lib/history'
 
 const COLORS = [
   'oklch(0.65 0.2 250)',
@@ -2211,6 +2211,8 @@ function CalendarView({
   onSaveHistoryEdits: (edits: HistoryEdits) => boolean
 }) {
   const [currentDate, setCurrentDate] = useState(new Date())
+  const [historyQuery, setHistoryQuery] = useState('')
+  const searchResults = useMemo(() => searchHistory(events, tallies, historyQuery), [events, tallies, historyQuery])
   
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -2224,9 +2226,9 @@ function CalendarView({
     'July', 'August', 'September', 'October', 'November', 'December']
   const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   
-  const getEventsForDay = (day: number) => {
-    const dayStart = new Date(year, month, day).getTime()
-    const dayEnd = new Date(year, month, day + 1).getTime()
+  const getEventsForDay = (day: number, date = currentDate) => {
+    const dayStart = new Date(date.getFullYear(), date.getMonth(), day).getTime()
+    const dayEnd = new Date(date.getFullYear(), date.getMonth(), day + 1).getTime()
     return events.filter(e => e.timestamp >= dayStart && e.timestamp < dayEnd)
   }
   
@@ -2260,13 +2262,12 @@ function CalendarView({
   const [destinationDate, setDestinationDate] = useState('')
   const [editingDates, setEditingDates] = useState<Record<number, string>>({})
 
-  const getDateKey = (day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const getDateKey = (day: number, date = currentDate) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   const selectedDailyChallengeAttempt = selectedDay === null
     ? undefined
     : dailyChallengeAttempts[getDateKey(selectedDay)]
 
-  const getDailyNoteForTally = (day: number, tallyId: string) => {
-    const dateKey = getDateKey(day)
+  const getDailyNoteForTally = (dateKey: string, tallyId: string) => {
     return dailyNotes.find(n => n.date === dateKey && n.tallyId === tallyId)?.note || ''
   }
 
@@ -2281,8 +2282,10 @@ function CalendarView({
     }, {} as Record<string, { count: number; tally: Tally | undefined; events: TallyEvent[] }>)
   }
 
-  const handleDayClick = (day: number, dayEvents: TallyEvent[]) => {
-    if (dayEvents.length === 0 && !dailyChallengeAttempts[getDateKey(day)]) return
+  const handleDayClick = (day: number, dayEvents: TallyEvent[], date = currentDate) => {
+    const dateKey = getDateKey(day, date)
+    if (dayEvents.length === 0 && !dailyChallengeAttempts[dateKey]) return
+    setCurrentDate(date)
     setSelectedDay(day)
     setSelectedDayEvents(dayEvents)
     const notesMap: Record<number, string> = {}
@@ -2301,7 +2304,7 @@ function CalendarView({
     const dailyNotesMap: Record<string, string> = {}
     const tallyIds = [...new Set(dayEvents.map(e => e.tallyId))]
     tallyIds.forEach(tallyId => {
-      dailyNotesMap[tallyId] = getDailyNoteForTally(day, tallyId)
+      dailyNotesMap[tallyId] = getDailyNoteForTally(dateKey, tallyId)
     })
     setEditingDailyNotes(dailyNotesMap)
     setOriginalDailyNotes(dailyNotesMap)
@@ -2401,7 +2404,7 @@ function CalendarView({
             </div>
           )}
           {Object.entries(eventsByTally).map(([tallyId, { count, tally, events: tallyEvents }]) => {
-            const hasDailyNote = getDailyNoteForTally(day, tallyId)
+            const hasDailyNote = getDailyNoteForTally(getDateKey(day), tallyId)
             return tally && (
               <div 
                 key={tallyId}
@@ -2438,7 +2441,47 @@ function CalendarView({
             <X size={24} weight="bold" />
           </Button>
         </div>
-        
+
+        <div className="mb-6 space-y-2" role="search" aria-label="Tally history">
+          <label htmlFor="history-search" className="text-sm font-medium">Search history</label>
+          <Input
+            id="history-search"
+            type="search"
+            placeholder="Search tile titles or entry notes"
+            value={historyQuery}
+            onChange={event => setHistoryQuery(event.target.value)}
+          />
+          {historyQuery.trim() && (
+            <>
+              <p role="status" className="text-sm text-muted-foreground">
+                {searchResults.length === 0 ? 'No matching entries.' : `${searchResults.length} ${searchResults.length === 1 ? 'match' : 'matches'}`}
+              </p>
+              {searchResults.length > 0 && (
+                <ul className="max-h-64 overflow-y-auto divide-y divide-border rounded-lg border border-border">
+                  {searchResults.map(({ event, tally, index }) => {
+                    const date = new Date(event.timestamp)
+                    return (
+                      <li key={index}>
+                        <button
+                          type="button"
+                          className="w-full space-y-1 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          onClick={() => handleDayClick(date.getDate(), getEventsForDay(date.getDate(), date), date)}
+                        >
+                          <span className="block break-words text-sm font-medium">{tally?.title ?? 'Unknown tally'}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })} · {formatEventTime(event.timestamp)}
+                          </span>
+                          {event.note && <span className="block whitespace-pre-wrap break-words text-sm">{event.note}</span>}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Button variant="outline" size="icon" onClick={goToPrevMonth}>
