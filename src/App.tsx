@@ -257,7 +257,13 @@ const FREE_ANIMALS = [
 
 // Keep the daily roster stable so the same date generates the same rounds.
 const DAILY_ANIMALS = [...BASE_ANIMALS, ...UNLOCKABLE_ANIMALS, ...FREE_ANIMALS]
-const ANIMAL_OPTIONS = [...BASE_ANIMALS, ...FREE_ANIMALS, { id: 28, name: 'Unicorn', unlockAt: 0 }, ...UNLOCKABLE_ANIMALS]
+const ANIMAL_OPTIONS = [
+  ...BASE_ANIMALS,
+  ...FREE_ANIMALS,
+  { id: 28, name: 'Unicorn', unlockAt: 0 },
+  { id: 29, name: 'Anteater', unlockAt: 0 },
+  ...UNLOCKABLE_ANIMALS,
+]
 
 function RunningDog({ legPhase }: { legPhase: number }) {
   const frontLegAngle = Math.sin(legPhase) * 35
@@ -661,6 +667,27 @@ function RunningUnicorn({ legPhase }: { legPhase: number }) {
       <path d="M37 11 L43 3 L41 14 Z" fill="white" fillOpacity="0.7" stroke="oklch(0.55 0.12 75)" strokeWidth="0.7" strokeLinejoin="round" />
       <circle cx="37" cy="15" r="1.15" fill="oklch(0.25 0.04 315)" />
       <circle cx="44" cy="18.5" r="0.75" fill="oklch(0.45 0.1 315)" />
+    </svg>
+  )
+}
+
+function RunningAnteater({ legPhase }: { legPhase: number }) {
+  const stride = Math.sin(legPhase) * 24
+  const tailSwing = Math.sin(legPhase) * 9
+  const tongueCurl = Math.sin(legPhase * 2)
+
+  return (
+    <svg viewBox="0 0 50 40" className="w-full h-full">
+      <path d="M17 18 C10 7 3 10 2 15 C0 20 3 28 11 31 L10 27 L14 29 L13 25 L18 26 Z" fill="white" fillOpacity="0.8" transform={`rotate(${tailSwing}, 16, 20)`} />
+      {[[15, -stride], [19, stride], [26, stride], [30, -stride]].map(([x, angle]) => (
+        <path key={x} d={`M${x} 26 l-1 6 2 3 h2`} transform={`rotate(${angle}, ${x}, 26)`} stroke="white" opacity="0.8" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      ))}
+      <path d="M10 23 C10 15 21 12 29 16 L31 13 Q36 11 38 17 L44 24 Q46 27 43 28 Q37 28 32 23 C30 33 11 33 10 23 Z" fill="white" stroke="oklch(0.35 0.035 55)" strokeWidth="0.9" />
+      <path d="M29 16 Q24 17 20 25 L18 30 Q22 31 26 29 L32 19 Z" fill="white" fillOpacity="0.8" />
+      <circle cx="31" cy="14" r="2.2" fill="white" fillOpacity="0.8" />
+      <circle cx="35" cy="17" r="1.1" fill="oklch(0.24 0.03 55)" />
+      <path d={`M43 27 Q44 31 46 32 Q48 ${33 + tongueCurl} 48 ${29 + tongueCurl}`} stroke="var(--animal-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      <ellipse cx="43.5" cy="25" rx="1.6" ry="1.1" transform="rotate(42, 43.5, 25)" fill="oklch(0.24 0.03 55)" />
     </svg>
   )
 }
@@ -1704,6 +1731,9 @@ function RunningAnimal({ variant, legPhase }: { variant: number; legPhase: numbe
       break
     case 28:
       animal = <RunningUnicorn legPhase={legPhase} />
+      break
+    case 29:
+      animal = <RunningAnteater legPhase={legPhase} />
       break
     default:
       animal = <RunningDog legPhase={legPhase} />
