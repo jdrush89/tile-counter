@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { applyHistoryEdits, moveTimestampToDate, type HistoryEdits } from './history.ts'
+import { applyHistoryEdits, moveTimestampToDate, searchHistory, type HistoryEdits } from './history.ts'
 import type { Tally, TallyEvent } from './account-data.ts'
 
 const tally: Tally = { id: 'a', title: 'Coffee', count: 7, color: 'blue', animalType: 0 }
@@ -10,6 +10,24 @@ const second: TallyEvent = { tallyId: 'a', timestamp, change: 5, note: 'second' 
 
 const edits = (entries: HistoryEdits['entries']): HistoryEdits => ({
   sourceDate: '2026-01-15', entries, originalDailyNotes: { a: 'Original' }, dailyNotes: { a: 'Original' },
+})
+
+test('search finds case-insensitive title or entry-note matches across dates, newest first', () => {
+  const noteMatch = { tallyId: 'b', timestamp: new Date(2026, 1, 2).getTime(), change: 1, note: 'Bought coffee beans' }
+  const titleAndNoteMatch = { ...first, note: 'Drank COFFEE' }
+  const titleMatch = { ...second, note: undefined }
+  const unrelated = { ...noteMatch, note: 'Bought tea' }
+  const results = searchHistory([titleAndNoteMatch, titleMatch, unrelated, noteMatch], [tally, { ...tally, id: 'b', title: 'Groceries' }], '  coFf  ')
+  assert.deepEqual(results.map(({ event, tally }) => [event, tally?.title]), [
+    [noteMatch, 'Groceries'],
+    [titleAndNoteMatch, 'Coffee'],
+    [titleMatch, 'Coffee'],
+  ])
+})
+
+test('blank and unmatched history queries return no results', () => {
+  assert.deepEqual(searchHistory([first, second], [tally], '   '), [])
+  assert.deepEqual(searchHistory([first, second], [tally], 'tea'), [])
 })
 
 test('moving an entry preserves its local time, count, and appends the daily note', () => {

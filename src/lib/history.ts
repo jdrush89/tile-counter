@@ -15,6 +15,21 @@ export interface HistoryEdits {
   dailyNotes: Record<string, string>
 }
 
+export function searchHistory(events: TallyEvent[], tallies: Tally[], query: string) {
+  const search = query.trim().toLocaleLowerCase()
+  if (!search) return []
+
+  const talliesById = new Map(tallies.map(tally => [tally.id, tally]))
+  const matches = events.flatMap((event, index) => {
+    const tally = talliesById.get(event.tallyId)
+    if (tally?.title.toLocaleLowerCase().includes(search) || event.note?.toLocaleLowerCase().includes(search)) {
+      return [{ event, tally, index }]
+    }
+    return []
+  })
+  return matches.sort((a, b) => b.event.timestamp - a.event.timestamp)
+}
+
 function eventKey(event: TallyEvent) {
   return JSON.stringify([event.tallyId, event.timestamp, event.change, event.note ?? ''])
 }
