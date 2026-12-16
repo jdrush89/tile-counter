@@ -255,8 +255,9 @@ const FREE_ANIMALS = [
   { id: 27, name: 'Dice', unlockAt: 0 },
 ]
 
-const ALL_ANIMALS = [...BASE_ANIMALS, ...UNLOCKABLE_ANIMALS, ...FREE_ANIMALS]
-const ANIMAL_OPTIONS = [...BASE_ANIMALS, ...FREE_ANIMALS, ...UNLOCKABLE_ANIMALS]
+// Keep the daily roster stable so the same date generates the same rounds.
+const DAILY_ANIMALS = [...BASE_ANIMALS, ...UNLOCKABLE_ANIMALS, ...FREE_ANIMALS]
+const ANIMAL_OPTIONS = [...BASE_ANIMALS, ...FREE_ANIMALS, { id: 28, name: 'Unicorn', unlockAt: 0 }, ...UNLOCKABLE_ANIMALS]
 
 function RunningDog({ legPhase }: { legPhase: number }) {
   const frontLegAngle = Math.sin(legPhase) * 35
@@ -638,6 +639,28 @@ function RunningDice({ legPhase }: { legPhase: number }) {
           <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.5" fill="oklch(0.28 0.02 255)" />
         ))}
       </g>
+    </svg>
+  )
+}
+
+function RunningUnicorn({ legPhase }: { legPhase: number }) {
+  const stride = Math.sin(legPhase) * 28
+  const tailSwing = Math.sin(legPhase) * 12
+
+  return (
+    <svg viewBox="0 0 50 40" className="w-full h-full">
+      <path d="M14 23 C6 17 10 29 3 33 C11 34 14 29 16 25 Z" fill="white" fillOpacity="0.8" transform={`rotate(${tailSwing}, 14, 23)`} />
+      {[[16, -stride], [20, stride], [27, stride], [31, -stride]].map(([x, angle]) => (
+        <g key={x} transform={`rotate(${angle}, ${x}, 27)`}>
+          <path d={`M${x} 27 l1 5 -1 4`} stroke="white" strokeWidth="2.8" strokeLinecap="round" fill="none" />
+          <path d={`M${x} 36 h2`} stroke="white" opacity="0.8" strokeWidth="2.8" strokeLinecap="round" />
+        </g>
+      ))}
+      <path d="M11 24 C12 19 21 18 27 20 L30 13 L30 7 L34 10 C38 9 40 12 41 14 L46 17 Q48 21 43 22 L36 20 L34 26 C31 33 12 33 11 24 Z" fill="white" stroke="oklch(0.45 0.1 315)" strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M34 10 C27 7 28 16 22 17 Q26 19 28 17 Q27 21 24 22 C31 23 32 15 34 10 Z" fill="white" fillOpacity="0.8" />
+      <path d="M37 11 L43 3 L41 14 Z" fill="white" fillOpacity="0.7" stroke="oklch(0.55 0.12 75)" strokeWidth="0.7" strokeLinejoin="round" />
+      <circle cx="37" cy="15" r="1.15" fill="oklch(0.25 0.04 315)" />
+      <circle cx="44" cy="18.5" r="0.75" fill="oklch(0.45 0.1 315)" />
     </svg>
   )
 }
@@ -1678,6 +1701,9 @@ function RunningAnimal({ variant, legPhase }: { variant: number; legPhase: numbe
       break
     case 27:
       animal = <RunningDice legPhase={legPhase} />
+      break
+    case 28:
+      animal = <RunningUnicorn legPhase={legPhase} />
       break
     default:
       animal = <RunningDog legPhase={legPhase} />
@@ -3539,7 +3565,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   }
 
   const handleAnimalSelect = (tallyId: string, animalId: number) => {
-    const animal = ALL_ANIMALS.find(a => a.id === animalId)
+    const animal = ANIMAL_OPTIONS.find(a => a.id === animalId)
     if (!animal) return
     
     if (animal.unlockAt > 0 && animal.unlockAt > totalTallies) {
@@ -4170,7 +4196,7 @@ function App() {
     return (
       <>
         <DailyChallenge
-          animals={ALL_ANIMALS}
+          animals={DAILY_ANIMALS}
           renderAnimal={(animalId, legPhase) => (
             <RunningAnimal variant={animalId} legPhase={legPhase} />
           )}
