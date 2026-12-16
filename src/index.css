@@ -306,6 +306,12 @@
   --animal-accent: oklch(0.99 0.005 255);
 }
 
+.animal-sprite-28 {
+  --animal-primary: oklch(0.96 0.035 315);
+  --animal-secondary: oklch(0.68 0.2 330);
+  --animal-accent: oklch(0.9 0.16 88);
+}
+
 @keyframes daily-animal-run {
   from {
     left: -8rem;
