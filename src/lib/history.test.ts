@@ -17,17 +17,35 @@ test('search finds case-insensitive title or entry-note matches across dates, ne
   const titleAndNoteMatch = { ...first, note: 'Drank COFFEE' }
   const titleMatch = { ...second, note: undefined }
   const unrelated = { ...noteMatch, note: 'Bought tea' }
-  const results = searchHistory([titleAndNoteMatch, titleMatch, unrelated, noteMatch], [tally, { ...tally, id: 'b', title: 'Groceries' }], '  coFf  ')
-  assert.deepEqual(results.map(({ event, tally }) => [event, tally?.title]), [
-    [noteMatch, 'Groceries'],
-    [titleAndNoteMatch, 'Coffee'],
-    [titleMatch, 'Coffee'],
+  const results = searchHistory([titleAndNoteMatch, titleMatch, unrelated, noteMatch], [tally, { ...tally, id: 'b', title: 'Groceries' }], [], '  coFf  ')
+  assert.deepEqual(results.map(({ title, preview }) => [title, preview]), [
+    ['Groceries', 'Bought coffee beans'],
+    ['Coffee', 'Drank COFFEE'],
+    ['Coffee', undefined],
   ])
 })
 
+test('a summary-note match appears once for its tally and local date', () => {
+  const later = { ...first, timestamp: new Date(2026, 0, 16, 0, 10).getTime() }
+  const results = searchHistory([first, second, later], [tally], [
+    { tallyId: 'a', date: '2026-01-15', note: 'Tried a new roast' },
+    { tallyId: 'a', date: '2026-01-16', note: 'Different note' },
+  ], 'new roast')
+  assert.deepEqual(results.map(({ kind, timestamp, preview }) => [kind, timestamp, preview]), [
+    ['summary', first.timestamp, 'Tried a new roast'],
+  ])
+})
+
+test('note previews include a match beyond the beginning, treating punctuation literally', () => {
+  const note = `${'Opening text. '.repeat(20)}Recipe (2.0)\n cold brew. ${'More text. '.repeat(20)}`
+  const [result] = searchHistory([{ ...first, note }], [tally], [], '(2.0) cold  brew')
+  assert.match(result.preview ?? '', /^….*\(2\.0\) cold brew.*…$/)
+  assert.deepEqual(searchHistory([{ ...first, note }], [tally], [], '(2.1)'), [])
+})
+
 test('blank and unmatched history queries return no results', () => {
-  assert.deepEqual(searchHistory([first, second], [tally], '   '), [])
-  assert.deepEqual(searchHistory([first, second], [tally], 'tea'), [])
+  assert.deepEqual(searchHistory([first, second], [tally], [], '   '), [])
+  assert.deepEqual(searchHistory([first, second], [tally], [], 'tea'), [])
 })
 
 test('moving an entry preserves its local time, count, and appends the daily note', () => {

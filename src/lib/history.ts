@@ -15,19 +15,59 @@ export interface HistoryEdits {
   dailyNotes: Record<string, string>
 }
 
-export function searchHistory(events: TallyEvent[], tallies: Tally[], query: string) {
-  const search = query.trim().toLocaleLowerCase()
+export function getHistoryDateKey(date: Date, day = date.getDate()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+interface HistorySearchResult {
+  key: string
+  timestamp: number
+  title: string
+  kind: 'entry' | 'summary'
+  preview?: string
+}
+
+function getNotePreview(note: string, search: RegExp) {
+  const text = note.trim().replace(/\s+/g, ' ')
+  const match = search.exec(text)
+  if (!match) return
+
+  const start = Math.max(0, match.index - 40)
+  const end = match.index + Math.max(match[0].length, 80)
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+}
+
+export function searchHistory(events: TallyEvent[], tallies: Tally[], dailyNotes: DailyTallyNote[], query: string): HistorySearchResult[] {
+  const search = query.trim().replace(/\s+/g, ' ')
   if (!search) return []
 
+  const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu')
   const talliesById = new Map(tallies.map(tally => [tally.id, tally]))
-  const matches = events.flatMap((event, index) => {
+  const summaryMatches = new Map<string, string>()
+  for (const { tallyId, date, note } of dailyNotes) {
+    const preview = getNotePreview(note, pattern)
+    if (preview) summaryMatches.set(JSON.stringify([tallyId, date]), preview)
+  }
+
+  const matches: HistorySearchResult[] = []
+  events.forEach((event, index) => {
     const tally = talliesById.get(event.tallyId)
-    if (tally?.title.toLocaleLowerCase().includes(search) || event.note?.toLocaleLowerCase().includes(search)) {
-      return [{ event, tally, index }]
+    const preview = event.note ? getNotePreview(event.note, pattern) : undefined
+    if (preview || (tally && pattern.test(tally.title.replace(/\s+/g, ' ')))) {
+      matches.push({ key: `entry-${index}`, timestamp: event.timestamp, title: tally?.title ?? 'Unknown tally', kind: 'entry', preview })
     }
-    return []
+
+    // Summary notes are shown once per tally/day in the day view, not once per entry.
+    if (tally && summaryMatches.size > 0) {
+      const key = JSON.stringify([event.tallyId, getHistoryDateKey(new Date(event.timestamp))])
+      const summary = summaryMatches.get(key)
+      if (summary) {
+        summaryMatches.delete(key)
+        matches.push({ key: `summary-${key}`, timestamp: event.timestamp, title: tally.title, kind: 'summary', preview: summary })
+      }
+    }
   })
-  return matches.sort((a, b) => b.event.timestamp - a.event.timestamp)
+  return matches.sort((a, b) => b.timestamp - a.timestamp)
 }
 
 function eventKey(event: TallyEvent) {
