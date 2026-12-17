@@ -29,7 +29,7 @@ Guest web data is local to each browser and origin. Use the snapshot export and 
 
 In History, search across dates by tile title, individual entry note, or Daily Summary Note. Matching notes show a preview around the match. Select a result to open that day's details.
 
-Edit a tile to set a minimum or maximum goal for a day, week (starting Monday), month, or lifetime. Recurring goals reset on local calendar boundaries and use recorded history entries; the tile's main count stays cumulative. Open **Graph** to choose a tile and date range. The solid line shows tally totals and the dotted line shows the current goal threshold across the selected range. In the tile editor, search for an animal by name or select **No animal**.
+Edit a tile to set a minimum or maximum goal for a day, week (starting Monday), month, or lifetime. Recurring goals reset on local calendar boundaries and use recorded history entries; the tile's main count stays cumulative. **Graph** shows all tiles by default. Use the **Tiles** dropdown and date range to choose what to compare. The legend labels each tile's solid tally line and matching dotted goal line. In the tile editor, search for an animal by name or select **No animal**.
 
 To move entries, select one or more entries and a destination date, then save the changes. Entry times are preserved; their daily summary note moves with them and is appended to any existing destination note.
 

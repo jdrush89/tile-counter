@@ -2,8 +2,10 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { CaretDown } from '@phosphor-icons/react'
 import type { Tally, TallyEvent } from '@/lib/account-data'
-import { getGoal, getGoalGraph, GOAL_DIRECTIONS, GOAL_PERIODS, type GoalPeriod } from '@/lib/goals'
+import { getComparisonGraph, getGoal, GOAL_DIRECTIONS, GOAL_PERIODS, type GoalPeriod } from '@/lib/goals'
 
 const goalPeriodLabels: Record<GoalPeriod, string> = {
   lifetime: 'Lifetime',
@@ -86,11 +88,14 @@ export function TallyGraph({ tallies, events, now, onClose }: {
   now: number
   onClose: () => void
 }) {
-  const [tallyId, setTallyId] = useState(tallies[0]?.id)
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() => new Set())
   const [days, setDays] = useState(30)
-  const tally = tallies.find(item => item.id === tallyId) ?? tallies[0]
-  const goal = tally && getGoal(tally)
-  const data = useMemo(() => tally ? getGoalGraph(tally, events, days, now) : [], [tally, events, days, now])
+  const series = useMemo(() => tallies.flatMap((tally, index) => hiddenIds.has(tally.id) ? [] : [{
+    tally,
+    goal: getGoal(tally),
+    color: `oklch(0.65 0.19 ${(250 + index * 137.508) % 360})`,
+  }]), [tallies, hiddenIds])
+  const data = useMemo(() => getComparisonGraph(series.map(item => item.tally), events, days, now), [series, events, days, now])
   const latest = data[data.length - 1]
 
   return (
@@ -98,17 +103,36 @@ export function TallyGraph({ tallies, events, now, onClose }: {
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Tally graph</DialogTitle>
-          <DialogDescription>See tally history and compare it with the current goal.</DialogDescription>
+          <DialogDescription>Compare tally history and goals across tiles.</DialogDescription>
         </DialogHeader>
-        {tally ? (
+        {tallies.length > 0 ? (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block min-w-0 space-y-1 text-sm font-medium">
-                <span>Tile</span>
-                <select className={selectClass} value={tally.id} onChange={event => setTallyId(event.target.value)}>
-                  {tallies.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-                </select>
-              </label>
+              <div className="min-w-0 space-y-1 text-sm font-medium">
+                <span id="graph-tiles-label" className="block">Tiles</span>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" className="w-full justify-between" aria-labelledby="graph-tiles-label graph-tiles-selection">
+                      <span id="graph-tiles-selection">{series.length === tallies.length ? 'All tiles' : `${series.length} selected`}</span>
+                      <CaretDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="max-h-[45dvh] w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto">
+                    {tallies.map(tally => (
+                      <DropdownMenuCheckboxItem key={tally.id} checked={!hiddenIds.has(tally.id)}
+                        onSelect={event => event.preventDefault()} className="break-all"
+                        onCheckedChange={checked => setHiddenIds(current => {
+                          const next = new Set(current)
+                          if (checked) next.delete(tally.id)
+                          else next.add(tally.id)
+                          return next
+                        })}>
+                        {tally.title}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
               <label className="block space-y-1 text-sm font-medium">
                 <span>Date range</span>
                 <select className={selectClass} value={days} onChange={event => setDays(Number(event.target.value))}>
@@ -116,20 +140,27 @@ export function TallyGraph({ tallies, events, now, onClose }: {
                 </select>
               </label>
             </div>
-            <p className="text-sm text-muted-foreground">
-              {!goal || goal.period === 'lifetime'
-                ? 'Running total based on the current tally and recorded changes.'
-                : `${goalPeriodLabels[goal.period]} totals restart each period. Today’s point is the total so far.`}
-            </p>
-            <div className="h-56 w-full min-w-0 sm:h-72">
-              <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading graph…</p>}>
-                <GoalChart data={data} hasGoal={Boolean(goal)} />
-              </Suspense>
-            </div>
-            <p className="text-sm">
-              <span className="font-medium">Tally: {latest?.total}</span>
-              {goal && <span className="text-muted-foreground"> · Dotted goal: {goal.direction === 'at-least' ? 'at least' : 'at most'} {goal.amount}</span>}
-            </p>
+            {series.length === 0 ? <p role="status" className="text-sm text-muted-foreground">Select at least one tile to show its graph.</p> : (
+              <>
+                <p className="text-sm text-muted-foreground">Solid lines show tally totals. Dotted lines show goals. Recurring totals reset each period.</p>
+                <ul aria-label="Graph legend" className="flex max-h-32 flex-wrap gap-x-4 gap-y-2 overflow-y-auto text-sm">
+                  {series.map(({ tally, color, goal }, index) => (
+                    <li key={tally.id} className="flex min-w-0 items-start gap-2">
+                      <span aria-hidden="true" className="mt-2 w-5 shrink-0 border-t-2" style={{ borderColor: color }} />
+                      <span className="break-all">
+                        <span className="font-medium">{tally.title}: {latest?.values[index].total}</span>
+                        {goal && <span className="text-muted-foreground"> · {goal.period} goal {goal.direction === 'at-least' ? '≥' : '≤'} {goal.amount}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="h-56 w-full min-w-0 sm:h-72">
+                  <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading graph…</p>}>
+                    <GoalChart data={data} series={series} />
+                  </Suspense>
+                </div>
+              </>
+            )}
           </>
         ) : <p className="text-sm text-muted-foreground">Create a tile to see its tally graph.</p>}
       </DialogContent>
