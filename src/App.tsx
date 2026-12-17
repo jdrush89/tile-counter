@@ -23,7 +23,7 @@ import {
   type DailyChallengeAttempts,
 } from '@/lib/daily-challenge-storage'
 import type { Tally, TallyEvent, DailyTallyNote } from '@/lib/account-data'
-import { applyHistoryEdits, searchHistory, type HistoryEdits } from '@/lib/history'
+import { applyHistoryEdits, getHistoryDateKey, searchHistory, type HistoryEdits } from '@/lib/history'
 
 const COLORS = [
   'oklch(0.65 0.2 250)',
@@ -2242,7 +2242,7 @@ function CalendarView({
 }) {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [historyQuery, setHistoryQuery] = useState('')
-  const searchResults = useMemo(() => searchHistory(events, tallies, historyQuery), [events, tallies, historyQuery])
+  const searchResults = useMemo(() => searchHistory(events, tallies, dailyNotes, historyQuery), [events, tallies, dailyNotes, historyQuery])
   
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
@@ -2292,7 +2292,7 @@ function CalendarView({
   const [destinationDate, setDestinationDate] = useState('')
   const [editingDates, setEditingDates] = useState<Record<number, string>>({})
 
-  const getDateKey = (day: number, date = currentDate) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  const getDateKey = (day: number, date = currentDate) => getHistoryDateKey(date, day)
   const selectedDailyChallengeAttempt = selectedDay === null
     ? undefined
     : dailyChallengeAttempts[getDateKey(selectedDay)]
@@ -2477,31 +2477,31 @@ function CalendarView({
           <Input
             id="history-search"
             type="search"
-            placeholder="Search tile titles or entry notes"
+            placeholder="Search tile titles or notes"
             value={historyQuery}
             onChange={event => setHistoryQuery(event.target.value)}
           />
           {historyQuery.trim() && (
             <>
               <p role="status" className="text-sm text-muted-foreground">
-                {searchResults.length === 0 ? 'No matching entries.' : `${searchResults.length} ${searchResults.length === 1 ? 'match' : 'matches'}`}
+                {searchResults.length === 0 ? 'No matches.' : `${searchResults.length} ${searchResults.length === 1 ? 'match' : 'matches'}`}
               </p>
               {searchResults.length > 0 && (
                 <ul className="max-h-64 overflow-y-auto divide-y divide-border rounded-lg border border-border">
-                  {searchResults.map(({ event, tally, index }) => {
-                    const date = new Date(event.timestamp)
+                  {searchResults.map(({ key, timestamp, title, kind, preview }) => {
+                    const date = new Date(timestamp)
                     return (
-                      <li key={index}>
+                      <li key={key}>
                         <button
                           type="button"
                           className="w-full space-y-1 px-3 py-2 text-left hover:bg-accent/50 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-ring"
                           onClick={() => handleDayClick(date.getDate(), getEventsForDay(date.getDate(), date), date)}
                         >
-                          <span className="block break-words text-sm font-medium">{tally?.title ?? 'Unknown tally'}</span>
+                          <span className="block break-words text-sm font-medium">{title}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })} · {formatEventTime(event.timestamp)}
+                            {date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' })} · {kind === 'summary' ? 'Daily Summary Note' : formatEventTime(timestamp)}
                           </span>
-                          {event.note && <span className="block whitespace-pre-wrap break-words text-sm">{event.note}</span>}
+                          {preview && <span className="block break-words text-sm">{preview}</span>}
                         </button>
                       </li>
                     )
