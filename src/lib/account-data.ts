@@ -1,3 +1,5 @@
+import type { GoalDirection, GoalPeriod } from './goals'
+
 export interface Tally {
   id: string
   title: string
@@ -5,6 +7,8 @@ export interface Tally {
   color: string
   animalType: number
   goal?: number
+  goalPeriod?: GoalPeriod
+  goalDirection?: GoalDirection
 }
 
 export interface TallyEvent {

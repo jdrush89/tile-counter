@@ -3,9 +3,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
-import { Plus, Trash, Minus, Check, PencilSimple, Lock, Megaphone, PersonSimpleTaiChi, CalendarBlank, CaretLeft, CaretRight, X, NotePencil, Trophy, CaretDown, CaretUp, Palette, GearSix, Sun, Moon, Camera, DownloadSimple, UploadSimple, FloppyDisk, Target } from '@phosphor-icons/react'
+import { Plus, Trash, Minus, Check, PencilSimple, Lock, Megaphone, PersonSimpleTaiChi, CalendarBlank, CaretLeft, CaretRight, X, NotePencil, Trophy, CaretDown, CaretUp, Palette, GearSix, Sun, Moon, Camera, DownloadSimple, UploadSimple, FloppyDisk, Target, ChartLine } from '@phosphor-icons/react'
 import { Textarea } from '@/components/ui/textarea'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast, Toaster } from 'sonner'
@@ -15,6 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { DailyChallenge } from '@/DailyChallenge'
 import { AccountDialog } from '@/components/AccountDialog'
 import { SyncConflictDialog } from '@/components/SyncConflictDialog'
+import { TallyGoalEditor, TallyGraph } from '@/components/TallyGoals'
 import { useAuth } from '@/hooks/use-auth'
 import { useAccountSync } from '@/hooks/use-account-sync'
 import { supabase } from '@/lib/supabase'
@@ -24,6 +24,7 @@ import {
 } from '@/lib/daily-challenge-storage'
 import type { Tally, TallyEvent, DailyTallyNote } from '@/lib/account-data'
 import { applyHistoryEdits, getHistoryDateKey, searchHistory, type HistoryEdits } from '@/lib/history'
+import { getGoal, getGoalTotals } from '@/lib/goals'
 
 const COLORS = [
   'oklch(0.65 0.2 250)',
@@ -257,13 +258,52 @@ const FREE_ANIMALS = [
 
 // Keep the daily roster stable so the same date generates the same rounds.
 const DAILY_ANIMALS = [...BASE_ANIMALS, ...UNLOCKABLE_ANIMALS, ...FREE_ANIMALS]
+const NO_ANIMAL = -1
 const ANIMAL_OPTIONS = [
+  { id: NO_ANIMAL, name: 'No animal', unlockAt: 0 },
   ...BASE_ANIMALS,
   ...FREE_ANIMALS,
   { id: 28, name: 'Unicorn', unlockAt: 0 },
   { id: 29, name: 'Anteater', unlockAt: 0 },
   ...UNLOCKABLE_ANIMALS,
 ]
+
+function AnimalPicker({ value, total, onSelect }: { value: number; total: number; onSelect: (id: number) => void }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const selection = ANIMAL_OPTIONS.find(animal => animal.id === value)
+  const matches = ANIMAL_OPTIONS.filter(animal => animal.name.toLowerCase().includes(query.trim().toLowerCase()))
+
+  return (
+    <Dialog open={open} onOpenChange={next => { setOpen(next); setQuery('') }}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" aria-label={`Choose animal: ${selection?.name ?? 'Unknown animal'}`} className="w-full max-w-60">
+          {selection?.name ?? 'Choose animal'} <CaretDown />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Choose an animal</DialogTitle>
+          <DialogDescription>Search the list, or choose No animal to turn off animations for this tile.</DialogDescription>
+        </DialogHeader>
+        <Input type="search" aria-label="Search animals" placeholder="Search animals" value={query} onChange={event => setQuery(event.target.value)} />
+        {matches.length === 0 && <p role="status" className="text-sm text-muted-foreground">No matching animals.</p>}
+        <ul className="max-h-[45dvh] space-y-1 overflow-y-auto">
+          {matches.map(animal => (
+            <li key={animal.id}>
+              <Button type="button" variant="ghost" aria-pressed={value === animal.id} disabled={animal.unlockAt > total}
+                className="w-full justify-start" onClick={() => { onSelect(animal.id); setOpen(false); setQuery('') }}>
+                {animal.unlockAt > total && <Lock />}
+                {animal.name}{animal.unlockAt > total && ` (${animal.unlockAt} tallies to unlock)`}
+                {value === animal.id && <Check className="ml-auto" />}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 function RunningDog({ legPhase }: { legPhase: number }) {
   const frontLegAngle = Math.sin(legPhase) * 35
@@ -2108,6 +2148,7 @@ function TileAnimal({ isAnimating, isHovered, animalIndex, totalAnimals, animalT
 
 function TallyTile({ 
   tally, 
+  goalTotal,
   isAnimating,
   animatingCount,
   animationRunId,
@@ -2119,6 +2160,7 @@ function TallyTile({
   onOpenEdit 
 }: { 
   tally: Tally
+  goalTotal?: number
   isAnimating: boolean
   animatingCount: number
   animationRunId: number
@@ -2132,6 +2174,7 @@ function TallyTile({
   const [isHovered, setIsHovered] = useState(false)
   const maxAnimals = Math.min(animatingCount, 20)
   const animalType = tally.animalType ?? 0
+  const goal = getGoal(tally)
   
   return (
     <motion.button
@@ -2157,7 +2200,7 @@ function TallyTile({
         className="aspect-square cursor-pointer transition-all hover:shadow-lg hover:-translate-y-0.5 border-0 overflow-hidden relative"
         style={{ backgroundColor: tally.color }}
       >
-        {isAnimating ? (
+        {animalType !== NO_ANIMAL && (isAnimating ? (
           Array.from({ length: maxAnimals }).map((_, i) => (
             <TileAnimal 
               key={`${animationRunId}-${i}`}
@@ -2180,8 +2223,8 @@ function TallyTile({
             forcePeek={forcePeek}
             forceFeeding={forceFeeding}
           />
-        )}
-        <CardContent className="h-full flex flex-col items-center justify-center p-4">
+        ))}
+        <CardContent className="relative z-10 h-full flex flex-col items-center justify-center p-4">
           <motion.span
             key={tally.count}
             initial={{ scale: 1.3, opacity: 0 }}
@@ -2190,14 +2233,20 @@ function TallyTile({
           >
             {tally.count}
           </motion.span>
-          {tally.goal && tally.count < tally.goal && (
+          {goal?.period === 'lifetime' && goal.direction === 'at-least' && tally.count < goal.amount && (
             <span className="text-xs text-white/70 font-medium">
-              / {tally.goal}
+              / {goal.amount}
             </span>
           )}
-          {tally.goal && tally.count >= tally.goal && (
+          {goal?.period === 'lifetime' && goal.direction === 'at-least' && tally.count >= goal.amount && (
             <span className="text-xs text-white/90 font-medium flex items-center gap-1">
               <Trophy size={12} weight="fill" /> Goal!
+            </span>
+          )}
+          {goal && goalTotal !== undefined && (goal.period !== 'lifetime' || goal.direction === 'at-most') && (
+            <span className="text-xs text-white/95 font-medium drop-shadow-sm">
+              {goal.period}: {goalTotal} / {goal.direction === 'at-least' ? '≥' : '≤'} {goal.amount}
+              {goal.direction === 'at-least' ? (goalTotal >= goal.amount ? ' · Goal met' : '') : (goalTotal > goal.amount ? ' · Over limit' : ' · Within limit')}
             </span>
           )}
           <span 
@@ -2896,6 +2945,7 @@ function GoalCelebration({
   }, [])
 
   useEffect(() => {
+    if (animalType === NO_ANIMAL) return
     let animationId: number
     const animate = () => {
       setLegPhase(prev => prev + 0.08)
@@ -2903,7 +2953,7 @@ function GoalCelebration({
     }
     animationId = requestAnimationFrame(animate)
     return () => cancelAnimationFrame(animationId)
-  }, [])
+  }, [animalType])
 
   return (
     <motion.div
@@ -2942,7 +2992,7 @@ function GoalCelebration({
               }}
               className={`${isLargeAnimal ? 'w-32 h-32 md:w-40 md:h-40' : 'w-24 h-24 md:w-32 md:h-32'}`}
             >
-              <RunningAnimal variant={animalType} legPhase={legPhase} />
+              {animalType !== NO_ANIMAL && <RunningAnimal variant={animalType} legPhase={legPhase} />}
             </motion.div>
           </div>
           
@@ -3404,6 +3454,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const [forcePeekAll, setForcePeekAll] = useState(false)
   const [forceFeedingAll, setForceFeedingAll] = useState(false)
   const [showCalendar, setShowCalendar] = useState(false)
+  const [showGraph, setShowGraph] = useState(false)
+  const [goalDay, setGoalDay] = useState(() => getHistoryDateKey(new Date()))
   const [customAmountDialogOpen, setCustomAmountDialogOpen] = useState(false)
   const [customAmountTallyId, setCustomAmountTallyId] = useState<string | null>(null)
   const [customAmount, setCustomAmount] = useState('1')
@@ -3420,6 +3472,18 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const currentDailyNotes = dailyTallyNotes ?? []
   const currentDailyChallengeAttempts = dailyChallengeAttempts ?? {}
   const [showNewButton, setShowNewButton] = useState(false)
+  const goalTotals = useMemo(() => getGoalTotals(currentTallies, currentEvents, Date.now()), [currentTallies, currentEvents, goalDay])
+  const hasAnimals = currentTallies.some(tally => tally.animalType !== NO_ANIMAL)
+
+  useEffect(() => {
+    const refresh = () => setGoalDay(getHistoryDateKey(new Date()))
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
   
   const totalTallies = useMemo(() => 
     currentTallies.reduce((sum, t) => sum + t.count, 0),
@@ -3456,7 +3520,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node
       if (gridRef.current && !gridRef.current.contains(target)) {
-        const radixPortal = (target as Element).closest?.('[data-radix-popper-content-wrapper]')
+        const radixPortal = (target as Element).closest?.('[data-slot="dialog-content"], [data-slot="dialog-overlay"]')
         if (radixPortal) return
         closeEditMode()
       }
@@ -3579,6 +3643,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const incrementTally = (id: string) => {
     const currentTally = currentTallies.find(t => t.id === id)
     const newCount = currentTally ? currentTally.count + 1 : 1
+    const timestamp = Date.now()
     
     setTallies((current) =>
       (current ?? []).map((t) => (t.id === id ? { ...t, count: t.count + 1 } : t))
@@ -3586,16 +3651,12 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     
     setTallyEvents((current) => [
       ...(current ?? []),
-      { tallyId: id, timestamp: Date.now(), change: 1 }
+      { tallyId: id, timestamp, change: 1 }
     ])
     
-    if (currentTally && currentTally.goal && newCount === currentTally.goal) {
-      setTimeout(() => {
-        setGoalCelebration({ tally: { ...currentTally, count: newCount }, goal: currentTally.goal! })
-      }, 300)
-    }
+    if (currentTally) celebrateGoalCrossing(currentTally, 1, timestamp)
     
-    queueTallyAnimation(id, newCount)
+    if (currentTally?.animalType !== NO_ANIMAL) queueTallyAnimation(id, newCount)
   }
 
   const decrementTally = (id: string) => {
@@ -3626,15 +3687,25 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   }
 
   const updateTallyAnimal = (id: string, animalType: number) => {
+    if (animalType === NO_ANIMAL) clearTallyAnimation(id)
     setTallies((current) =>
       (current ?? []).map((t) => (t.id === id ? { ...t, animalType } : t))
     )
   }
 
-  const updateTallyGoal = (id: string, goal: number | undefined) => {
+  const updateTallyGoal = (id: string, fields: Pick<Tally, 'goal' | 'goalPeriod' | 'goalDirection'>) => {
     setTallies((current) =>
-      (current ?? []).map((t) => (t.id === id ? { ...t, goal } : t))
+      (current ?? []).map((t) => (t.id === id ? { ...t, ...fields } : t))
     )
+  }
+
+  const celebrateGoalCrossing = (tally: Tally, change: number, timestamp: number) => {
+    const goal = getGoal(tally)
+    if (!goal || goal.direction !== 'at-least') return
+    const before = getGoalTotals([tally], currentEvents, timestamp).get(tally.id) ?? 0
+    if (before < goal.amount && before + change >= goal.amount) {
+      setTimeout(() => setGoalCelebration({ tally, goal: goal.amount }), 300)
+    }
   }
 
   const handleAnimalSelect = (tallyId: string, animalId: number) => {
@@ -3671,6 +3742,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     
     const currentTally = currentTallies.find(t => t.id === customAmountTallyId)
     const newCount = currentTally ? currentTally.count + amount : amount
+    const timestamp = Date.now()
     
     setTallies((current) =>
       (current ?? []).map((t) => (t.id === customAmountTallyId ? { ...t, count: t.count + amount } : t))
@@ -3678,16 +3750,12 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     
     setTallyEvents((current) => [
       ...(current ?? []),
-      { tallyId: customAmountTallyId, timestamp: Date.now(), change: amount, note: customNote.trim() || undefined }
+      { tallyId: customAmountTallyId, timestamp, change: amount, note: customNote.trim() || undefined }
     ])
     
-    if (currentTally && currentTally.goal && currentTally.count < currentTally.goal && newCount >= currentTally.goal) {
-      setTimeout(() => {
-        setGoalCelebration({ tally: { ...currentTally, count: newCount }, goal: currentTally.goal! })
-      }, 300)
-    }
+    if (currentTally) celebrateGoalCrossing(currentTally, amount, timestamp)
     
-    queueTallyAnimation(customAmountTallyId, newCount)
+    if (currentTally?.animalType !== NO_ANIMAL) queueTallyAnimation(customAmountTallyId, newCount)
     
     setCustomAmountDialogOpen(false)
     setCustomAmountTallyId(null)
@@ -3786,12 +3854,12 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
             )}
           </div>
           
-          <div className="flex items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2 md:gap-3">
             <Button
               variant="outline"
               size="sm"
               onClick={handleCallAnimals}
-              disabled={forcePeekAll || currentTallies.length === 0}
+              disabled={forcePeekAll || !hasAnimals}
               className="gap-2 hover:text-white"
             >
               <Megaphone size={16} weight="bold" />
@@ -3801,7 +3869,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
               variant="outline"
               size="sm"
               onClick={handleFeedAnimals}
-              disabled={forceFeedingAll || currentTallies.length === 0}
+              disabled={forceFeedingAll || !hasAnimals}
               className="gap-2 hover:text-white"
             >
               <PersonSimpleTaiChi size={16} weight="bold" />
@@ -3815,6 +3883,10 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
             >
               <CalendarBlank size={16} weight="bold" />
               History
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowGraph(true)} className="gap-2 hover:text-white">
+              <ChartLine size={16} weight="bold" />
+              Graph
             </Button>
             <Button variant="outline" size="sm" className="hover:text-white" asChild>
               <a href={`${import.meta.env.BASE_URL}daily/`} className="gap-2">
@@ -3940,60 +4012,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
                             </div>
                           </div>
 
-                          <Select
-                            value={String(tally.animalType ?? 0)}
-                            onValueChange={(value) => handleAnimalSelect(tally.id, Number(value))}
-                          >
-                            <SelectTrigger className="w-full max-w-[200px] md:max-w-[240px] h-10 text-sm dark:hover:bg-violet-600 dark:hover:text-white dark:hover:[&_svg]:text-white">
-                              <SelectValue placeholder="Select animal" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {ANIMAL_OPTIONS.map((animal) => {
-                                const isUnlocked = animal.unlockAt === 0 || animal.unlockAt <= totalTallies
-                                return (
-                                  <SelectItem
-                                    key={animal.id}
-                                    value={String(animal.id)}
-                                    className="text-sm"
-                                  >
-                                    <span className="flex items-center gap-2">
-                                      {isUnlocked ? (
-                                        <span className="flex items-center gap-1.5">
-                                          {animal.name}
-                                        </span>
-                                      ) : (
-                                        <span className="flex items-center gap-1.5 text-muted-foreground">
-                                          <Lock size={14} />
-                                          {animal.name} ({animal.unlockAt})
-                                        </span>
-                                      )}
-                                    </span>
-                                  </SelectItem>
-                                )
-                              })}
-                            </SelectContent>
-                          </Select>
-
-                          <div className="flex items-center gap-2 w-full max-w-[200px] md:max-w-[240px]">
-                            <label htmlFor={`goal-input-${tally.id}`} className="text-xs text-muted-foreground whitespace-nowrap">Goal:</label>
-                            <Input
-                              id={`goal-input-${tally.id}`}
-                              type="number"
-                              min="1"
-                              placeholder="None"
-                              value={tally.goal ?? ''}
-                              onChange={(e) => {
-                                const value = e.target.value
-                                if (value === '') {
-                                  updateTallyGoal(tally.id, undefined)
-                                } else {
-                                  const goal = Math.max(1, parseInt(value) || 1)
-                                  updateTallyGoal(tally.id, goal)
-                                }
-                              }}
-                              className="h-9 text-sm flex-1 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            />
-                          </div>
+                          <AnimalPicker value={tally.animalType ?? 0} total={totalTallies} onSelect={value => handleAnimalSelect(tally.id, value)} />
+                          <TallyGoalEditor tally={tally} onSave={fields => updateTallyGoal(tally.id, fields)} />
                         </div>
                         
                         <div className="flex flex-col items-center gap-3 md:gap-4 w-full">
@@ -4041,6 +4061,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
                   </Card>
                 ) : (
                   <TallyTile
+                    goalTotal={goalTotals.get(tally.id)}
                     tally={tally}
                     isAnimating={Boolean(activeTallyAnimations[tally.id])}
                     animatingCount={activeTallyAnimations[tally.id]?.count ?? 0}
@@ -4215,6 +4236,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
           />
         )}
       </AnimatePresence>
+
+      {showGraph && <TallyGraph tallies={currentTallies} events={currentEvents} now={Date.now()} onClose={() => setShowGraph(false)} />}
 
       <ColorPickerDialog
         open={colorPickerOpen}
