@@ -59,3 +59,14 @@ export function getGoalGraph(tally: Tally, events: TallyEvent[], days: number, n
     return { date: date.getTime(), total, target: goal?.amount }
   })
 }
+
+export function getComparisonGraph(tallies: Tally[], events: TallyEvent[], days: number, now: number) {
+  const eventsByTally = new Map(tallies.map(tally => [tally.id, [] as TallyEvent[]]))
+  for (const event of events) eventsByTally.get(event.tallyId)?.push(event)
+
+  const lines = tallies.map(tally => getGoalGraph(tally, eventsByTally.get(tally.id) ?? [], days, now))
+  return lines[0]?.map(({ date }, day) => ({
+    date,
+    values: lines.map(line => line[day]),
+  })) ?? []
+}
