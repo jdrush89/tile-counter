@@ -4,11 +4,13 @@ import { z } from 'zod'
 import { readStorage, writeStorage } from '@/hooks/use-storage'
 import { EMPTY_ACCOUNT_DATA, mergeAccountData, type AccountData, type SyncConflict } from '@/lib/account-data'
 import { supabase } from '@/lib/supabase'
+import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
 
 const dataSchema = z.object({
   tallies: z.array(z.object({
     id: z.string(), title: z.string(), count: z.number(), color: z.string(),
     animalType: z.number().optional(), goal: z.number().optional(),
+    goalPeriod: z.enum(GOAL_PERIODS).optional(), goalDirection: z.enum(GOAL_DIRECTIONS).optional(),
   }).passthrough()),
   tallyEvents: z.array(z.object({
     tallyId: z.string(), timestamp: z.number(), change: z.number(), note: z.string().optional(),
