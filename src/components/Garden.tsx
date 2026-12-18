@@ -27,23 +27,23 @@ function GardenLandscape() {
           <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" />
         </svg>
       </div>
-      {(['left', 'right'] as const).map(side => (
-        <div key={side} className={`garden-gate garden-gate-${side}`} />
-      ))}
+      <div className="garden-gate" />
     </div>
   )
 }
 
-function GardenAnimal({ state, petId, index, now, happy, paused, renderAnimal }: {
+function GardenAnimal({ state, petId, index, entering, now, happy, paused, renderAnimal }: {
   state: GardenPet
   petId: string
   index: number
+  entering: boolean
   now: number
   happy: boolean
   paused: boolean
   renderAnimal: RenderAnimal
 }) {
   const [phase, setPhase] = useState(0)
+  const [walkDelay] = useState(() => entering ? 0 : -(index * 9.17 % 24))
   const growth = getGardenGrowth(state, now)
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -65,10 +65,9 @@ function GardenAnimal({ state, petId, index, now, happy, paused, renderAnimal }:
       )}
       <div className="garden-walker" data-paused={paused || happy} style={{
         '--animal-size': `${growth.width}px`,
-        '--walk-delay': `${-(index * 9.17 % 24)}s`,
+        '--walk-delay': `${walkDelay}s`,
         '--rest-position': (0.5 + index * 0.382) % 1,
       } as CSSProperties}>
-        <div className="garden-shadow" />
         <div className="garden-animal" data-pet-id={petId} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="img" aria-label={`${growth.stage} ${name}`}>
           {renderAnimal(state.animalId, phase)}
         </div>
@@ -104,6 +103,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   const [now, setNow] = useState(Date.now)
   const [happyPet, setHappyPet] = useState<string>()
   const [holdingPet, setHoldingPet] = useState<string>()
+  const [admittedPet, setAdmittedPet] = useState<string>()
   const [adoptionNotice, setAdoptionNotice] = useState('')
   const gesture = useRef<RubGesture | null>(null)
   const lastActive = useRef<{ petId: string; at: number } | null>(null)
@@ -195,6 +195,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     const next = adoptGardenVisitor(state, visitor.visitDay, admittedAt)
     setNow(admittedAt)
     if (!next) return
+    setAdmittedPet(String(visitor.visitDay))
     onChange(next)
     setAdoptionNotice(`${visitorName} joined your garden.`)
     rubButton.current?.focus({ preventScroll: true })
@@ -220,7 +221,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             </p>
             {visitor && (
               <div className="garden-visitor-offer">
-                <p>A wild {visitorName} is at the {visitor.side} gate.</p>
+                <p>A wild {visitorName} is at the left gate.</p>
                 <Button type="button" size="sm" onClick={admitVisitor}>Let in {visitorName}</Button>
               </div>
             )}
@@ -230,9 +231,9 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         <div className="garden-scene" data-rub={rubMode}>
           <GardenLandscape />
           {visitor && (
-            <div className={`garden-visitor garden-visitor-${visitor.side} garden-animal`}
+            <div className="garden-visitor garden-animal"
               style={{ '--animal-size': `${getGardenGrowth(visitor, now).width}px` } as CSSProperties}
-              data-stage="juvenile" role="img" aria-label={`Wild ${visitorName} outside the ${visitor.side} gate`}>
+              data-stage="juvenile" role="img" aria-label={`Wild ${visitorName} outside the left gate`}>
               {renderAnimal(visitor.animalId, 0)}
             </div>
           )}
@@ -270,7 +271,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
                 if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
               {pets.map(({ id, pet }, index) => (
-                <GardenAnimal key={id} state={pet} petId={id} index={index} now={now}
+                <GardenAnimal key={id} state={pet} petId={id} index={index} entering={admittedPet === id} now={now}
                   paused={holdingPet === id} happy={happyPet === id} renderAnimal={renderAnimal} />
               ))}
             </div>

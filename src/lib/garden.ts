@@ -40,8 +40,7 @@ export function getGardenVisitor(garden: PetGarden, now: number) {
   const seed = Math.imul(visitDay + garden.animalId, 0x9e3779b1) ^ Math.floor(garden.hatchedAt / 1000)
   const animalId = WILD_ANIMAL_IDS[(seed >>> 0) % WILD_ANIMAL_IDS.length]
   const hatchedAt = now - GARDEN_SPECIES[animalId][1] * GARDEN_DAY_MS
-  const side = visitDay % 2 === 0 ? 'left' as const : 'right' as const
-  return { animalId, hatchedAt, visitDay, side }
+  return { animalId, hatchedAt, visitDay }
 }
 
 export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: number): PetGarden | undefined {
