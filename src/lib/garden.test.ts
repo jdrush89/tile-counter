@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, getGardenGrowth, getRubProgress, HATCH_TIME_MS } from './garden.ts'
+import { adoptGardenVisitor, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, getGardenGrowth, getGardenVisitor, getRubProgress, HATCH_TIME_MS, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
   const firstThree = GARDEN_ANIMALS.slice(0, 3)
@@ -33,4 +33,26 @@ test('only active rubbing time accumulates and five seconds caps hatch progress'
   assert.equal(getRubProgress(warm, 5000, 8000, 1500), warm)
   assert.equal(getRubProgress(warm, 8000, 11600, 12000), HATCH_TIME_MS)
   assert.equal(getRubProgress(HATCH_TIME_MS, 11600, 12000, 12000), HATCH_TIME_MS)
+})
+
+test('a wild visitor stays at the same gate for the day and can be adopted once', () => {
+  const midnight = Date.UTC(2026, 11, 18)
+  const starter: PetGarden = { kind: 'pet', animalId: 14, hatchedAt: midnight - GARDEN_DAY_MS }
+  const visitor = getGardenVisitor(starter, midnight)
+  assert.ok(visitor)
+  const later = midnight + GARDEN_DAY_MS - 1
+  assert.deepEqual(getGardenVisitor(starter, later), { ...visitor, hatchedAt: visitor.hatchedAt + later - midnight })
+
+  const garden = adoptGardenVisitor(starter, visitor.visitDay, later)
+  assert.ok(garden?.adopted)
+  assert.equal(garden.hatchedAt, starter.hatchedAt)
+  assert.equal(garden.adopted[0].animalId, visitor.animalId)
+  assert.equal(getGardenGrowth(garden.adopted[0], later).stage, 'Juvenile')
+  assert.equal(adoptGardenVisitor(garden, visitor.visitDay, later), undefined)
+
+  const tomorrow = getGardenVisitor(garden, midnight + GARDEN_DAY_MS)
+  assert.ok(tomorrow)
+  assert.notEqual(tomorrow.side, visitor.side)
+  assert.equal(adoptGardenVisitor(garden, visitor.visitDay, midnight + GARDEN_DAY_MS), undefined)
+  assert.equal(adoptGardenVisitor(garden, tomorrow.visitDay, midnight + GARDEN_DAY_MS)?.adopted?.length, 2)
 })

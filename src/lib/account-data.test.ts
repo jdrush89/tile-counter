@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { EMPTY_ACCOUNT_DATA, mergeAccountData, type AccountData, type Tally } from './account-data.ts'
+import type { PetGarden } from './garden.ts'
 
 const tally = (id: string, count: number): Tally => ({ id, title: id, count, color: 'blue', animalType: 0 })
 const data = (tallies: Tally[]): AccountData => ({ ...EMPTY_ACCOUNT_DATA, tallies })
@@ -45,4 +46,18 @@ test('garden changes sync independently of tally changes and require a choice on
   assert.equal(conflicts[0].kind, 'garden')
   assert.deepEqual(mergeAccountData(base, hatched, other, { [conflicts[0].id]: 'remote' }).data.garden, other.garden)
   assert.deepEqual(mergeAccountData(hatched, hatched, data([tally('a', 3)])).data.garden, hatched.garden)
+})
+
+test('adoptions for the same starter combine across devices and older saves cannot remove them', () => {
+  const starter: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 500 }
+  const first = { animalId: 2, hatchedAt: 800, visitDay: 30 }
+  const sameVisit = { ...first, hatchedAt: 900 }
+  const second = { animalId: 7, hatchedAt: 1000, visitDay: 31 }
+  const base = { ...EMPTY_ACCOUNT_DATA, garden: starter }
+  const local = { ...base, garden: { ...starter, adopted: [first] } }
+  const remote = { ...base, garden: { ...starter, adopted: [sameVisit, second] } }
+  const expected = { ...base, garden: { ...starter, adopted: [first, second] } }
+  assert.deepEqual(mergeAccountData(base, local, remote), { data: expected, conflicts: [] })
+  assert.deepEqual(mergeAccountData(base, remote, local), { data: expected, conflicts: [] })
+  assert.deepEqual(mergeAccountData(expected, expected, base), { data: expected, conflicts: [] })
 })

@@ -8,6 +8,7 @@ import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
 import { GARDEN_SPECIES } from '@/lib/garden'
 
 const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
+const gardenPet = z.object({ animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative() })
 const dataSchema = z.object({
   tallies: z.array(z.object({
     id: z.string(), title: z.string(), count: z.number(), color: z.string(),
@@ -22,7 +23,12 @@ const dataSchema = z.object({
   }).passthrough()),
   garden: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('egg'), animalId: gardenAnimalId }),
-    z.object({ kind: z.literal('pet'), animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative() }),
+    gardenPet.extend({
+      kind: z.literal('pet'),
+      adopted: z.array(gardenPet.extend({ visitDay: z.number().int().nonnegative() }))
+        .refine(pets => new Set(pets.map(pet => pet.visitDay)).size === pets.length, 'Duplicate Garden adoption days')
+        .optional(),
+    }),
   ]).nullish().transform(garden => garden ?? undefined),
 }).refine(data => new Set(data.tallies.map(tally => tally.id)).size === data.tallies.length, 'Duplicate tally IDs need to be resolved before syncing').transform(data => ({
   ...data,
