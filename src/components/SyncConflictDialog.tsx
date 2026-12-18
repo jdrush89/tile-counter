@@ -2,6 +2,15 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { PendingConflict } from '@/hooks/use-account-sync'
+import { GARDEN_ANIMALS } from '@/lib/animals'
+import type { GardenState } from '@/lib/garden'
+
+function describeGarden(value: unknown) {
+  if (!value) return 'Empty garden'
+  const garden = value as GardenState
+  const name = GARDEN_ANIMALS.find(animal => animal.id === garden.animalId)?.name
+  return garden.kind === 'egg' ? `${name} egg` : `${name}, hatched ${new Date(garden.hatchedAt).toLocaleDateString()}`
+}
 
 function describe(value: unknown) {
   if (!value) return 'Deleted'
@@ -18,7 +27,7 @@ export function SyncConflictDialog({ conflict, resolve }: { conflict: PendingCon
         <DialogHeader>
           <DialogTitle>Choose which changes to keep</DialogTitle>
           <DialogDescription>
-            The same tally changed in two places. Choose a version for each tally; its history and notes will follow that version.
+            Some data changed in two places. Choose which version to keep. A tally’s history and notes will follow the version you select.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -27,7 +36,7 @@ export function SyncConflictDialog({ conflict, resolve }: { conflict: PendingCon
               <p className="font-semibold">{item.label}</p>
               {(['local', 'remote'] as const).map(side => (
                 <Button key={side} type="button" variant={choices[item.id] === side ? 'default' : 'outline'} className="w-full h-auto whitespace-normal justify-start text-left" aria-pressed={choices[item.id] === side} onClick={() => setChoices(current => ({ ...current, [item.id]: side }))}>
-                  {side === 'local' ? 'Account on this device' : conflict.kind === 'guest' ? 'Guest data on this device' : 'Account on another device'}: {describe(item[side])}
+                  {side === 'local' ? 'Account on this device' : conflict.kind === 'guest' ? 'Guest data on this device' : 'Account on another device'}: {item.kind === 'garden' ? describeGarden(item[side]) : describe(item[side])}
                 </Button>
               ))}
             </div>

@@ -29,3 +29,20 @@ test('keeps duplicate history entries together with their tally', () => {
   const result = mergeAccountData(EMPTY_ACCOUNT_DATA, local, EMPTY_ACCOUNT_DATA)
   assert.deepEqual(result.data.tallyEvents, local.tallyEvents)
 })
+
+test('garden changes sync independently of tally changes and require a choice on divergence', () => {
+  const base: AccountData = { ...data([tally('a', 1)]), garden: { kind: 'egg', animalId: 0 } }
+  const hatched: AccountData = { ...base, garden: { kind: 'pet', animalId: 0, hatchedAt: 500 } }
+  const counted = { ...base, tallies: [tally('a', 2)] }
+  assert.deepEqual(mergeAccountData(base, counted, hatched), {
+    data: { ...counted, garden: hatched.garden },
+    conflicts: [],
+  })
+
+  const other: AccountData = { ...base, garden: { kind: 'egg', animalId: 1 } }
+  const { conflicts } = mergeAccountData(base, hatched, other)
+  assert.equal(conflicts.length, 1)
+  assert.equal(conflicts[0].kind, 'garden')
+  assert.deepEqual(mergeAccountData(base, hatched, other, { [conflicts[0].id]: 'remote' }).data.garden, other.garden)
+  assert.deepEqual(mergeAccountData(hatched, hatched, data([tally('a', 3)])).data.garden, hatched.garden)
+})
