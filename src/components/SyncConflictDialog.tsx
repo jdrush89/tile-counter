@@ -9,7 +9,9 @@ function describeGarden(value: unknown) {
   if (!value) return 'Empty garden'
   const garden = value as GardenState
   const name = GARDEN_ANIMALS.find(animal => animal.id === garden.animalId)?.name
-  return garden.kind === 'egg' ? `${name} egg` : `${name}, hatched ${new Date(garden.hatchedAt).toLocaleDateString()}`
+  if (garden.kind === 'egg') return `${name} egg`
+  const count = garden.adopted?.length ?? 0
+  return `${name}, hatched ${new Date(garden.hatchedAt).toLocaleDateString()}${count ? `, with ${count} adopted ${count === 1 ? 'animal' : 'animals'}` : ''}`
 }
 
 function describe(value: unknown) {

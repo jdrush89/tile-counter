@@ -41,6 +41,8 @@ Open **Garden** for a full-screen, side-on meadow and choose one of three random
 
 Animals grow from baby to juvenile to adult on species-specific schedules measured from hatching, even when the app is closed. Garden pets are separate from tile animals and unlocks. Guests save on their device; signed-in gardens sync alongside tallies. If two devices raise different animals before syncing, choose which garden to keep.
 
+After your starter hatches, a wild juvenile waits outside one of the gates each day. Select **Let in** to adopt it alongside your other animals. Each visitor can be adopted once, and adopted animals grow to adulthood in the Garden.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.

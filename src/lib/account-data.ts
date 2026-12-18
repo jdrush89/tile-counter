@@ -1,5 +1,5 @@
 import type { GoalDirection, GoalPeriod } from './goals'
-import type { GardenState } from './garden'
+import { mergeGardenAdoptions, type GardenState } from './garden.ts'
 
 export interface Tally {
   id: string
@@ -102,7 +102,11 @@ export function mergeAccountData(
   }
   // Older clients can omit the garden when syncing; absence is not a deletion.
   let garden = local.garden ?? remote.garden
-  if (local.garden && remote.garden && !same(local.garden, remote.garden) && !same(remote.garden, base.garden)) {
+  if (local.garden?.kind === 'pet' && remote.garden?.kind === 'pet' &&
+    local.garden.animalId === remote.garden.animalId && local.garden.hatchedAt === remote.garden.hatchedAt &&
+    (local.garden.adopted?.length || remote.garden.adopted?.length)) {
+    garden = mergeGardenAdoptions(local.garden, remote.garden)
+  } else if (local.garden && remote.garden && !same(local.garden, remote.garden) && !same(remote.garden, base.garden)) {
     if (same(local.garden, base.garden)) garden = remote.garden
     else {
       let id = ':garden'

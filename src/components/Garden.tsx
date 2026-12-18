@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { ArrowLeft, HandPalm, Heart, Plant } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { drawGardenEggs, getGardenGrowth, getRubProgress, HATCH_TIME_MS, type GardenState } from '@/lib/garden'
+import { adoptGardenVisitor, drawGardenEggs, getGardenGrowth, getGardenVisitor, getRubProgress, HATCH_TIME_MS, type GardenPet, type GardenState } from '@/lib/garden'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
 
@@ -28,36 +28,23 @@ function GardenLandscape() {
         </svg>
       </div>
       {(['left', 'right'] as const).map(side => (
-        <svg key={side} className={`garden-gate garden-gate-${side}`} viewBox="0 0 80 96">
-          <path className="garden-gate-posts" d="M4 96V12l6-8 6 8v84ZM64 96V12l6-8 6 8v84Z" />
-          <path className="garden-gate-boards" d="M16 87V34q24-17 48 0v53Z" />
-          <path className="garden-gate-grain" d="M28 28v58m12-59v59m12-58v58" />
-          <path className="garden-gate-braces" d="M17 43h46M17 74h46m-45 0 44-31" />
-          <circle className="garden-gate-latch" cx="57" cy="57" r="4" />
-        </svg>
+        <div key={side} className={`garden-gate garden-gate-${side}`} />
       ))}
     </div>
   )
 }
 
-function GardenAnimal({ state, happy, paused, renderAnimal }: {
-  state: Extract<GardenState, { kind: 'pet' }>
+function GardenAnimal({ state, petId, index, now, happy, paused, renderAnimal }: {
+  state: GardenPet
+  petId: string
+  index: number
+  now: number
   happy: boolean
   paused: boolean
   renderAnimal: RenderAnimal
 }) {
-  const [now, setNow] = useState(Date.now)
   const [phase, setPhase] = useState(0)
   const growth = getGardenGrowth(state, now)
-  useEffect(() => {
-    const refresh = () => setNow(Date.now())
-    const timer = window.setInterval(refresh, 30_000)
-    window.addEventListener('focus', refresh)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reduced.matches || (paused && !happy)) return
@@ -68,15 +55,21 @@ function GardenAnimal({ state, happy, paused, renderAnimal }: {
 
   return (
     <>
-      <div className="garden-stage-info">
-        <strong>{growth.stage} {name}</strong>
-        {growth.nextStageAt !== undefined && (
-          <span>{growth.stage === 'Baby' ? 'Juvenile' : 'Adult'} on {new Date(growth.nextStageAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
-        )}
-      </div>
-      <div className="garden-walker" data-paused={paused || happy} style={{ '--animal-size': `${growth.width}px` } as CSSProperties}>
+      {index === 0 && (
+        <div className="garden-stage-info">
+          <strong>{growth.stage} {name}</strong>
+          {growth.nextStageAt !== undefined && (
+            <span>{growth.stage === 'Baby' ? 'Juvenile' : 'Adult'} on {new Date(growth.nextStageAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+          )}
+        </div>
+      )}
+      <div className="garden-walker" data-paused={paused || happy} style={{
+        '--animal-size': `${growth.width}px`,
+        '--walk-delay': `${-(index * 9.17 % 24)}s`,
+        '--rest-position': (0.5 + index * 0.382) % 1,
+      } as CSSProperties}>
         <div className="garden-shadow" />
-        <div className="garden-animal" data-stage={growth.stage.toLowerCase()} data-happy={happy} role="img" aria-label={`${growth.stage} ${name}`}>
+        <div className="garden-animal" data-pet-id={petId} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="img" aria-label={`${growth.stage} ${name}`}>
           {renderAnimal(state.animalId, phase)}
         </div>
         {happy && (
@@ -95,6 +88,7 @@ interface RubGesture {
   y: number
   activeUntil: number
   bounds: DOMRect
+  petId?: string
 }
 
 export function Garden({ state, onChange, onClose, renderAnimal }: {
@@ -107,19 +101,41 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   const [rubMode, setRubMode] = useState(false)
   const [progress, setProgress] = useState(0)
   const [warm, setWarm] = useState(false)
-  const [happy, setHappy] = useState(false)
-  const [holding, setHolding] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const [happyPet, setHappyPet] = useState<string>()
+  const [holdingPet, setHoldingPet] = useState<string>()
+  const [adoptionNotice, setAdoptionNotice] = useState('')
   const gesture = useRef<RubGesture | null>(null)
-  const lastActive = useRef(0)
+  const lastActive = useRef<{ petId: string; at: number } | null>(null)
   const total = useRef(0)
   const done = useRef(false)
   const latestChange = useRef(onChange)
   const backButton = useRef<HTMLButtonElement>(null)
+  const rubButton = useRef<HTMLButtonElement>(null)
   useEffect(() => { latestChange.current = onChange }, [onChange])
   useEffect(() => { backButton.current?.focus({ preventScroll: true }) }, [])
   const kind = state?.kind
   const animalId = state?.animalId
   const name = GARDEN_ANIMALS.find(animal => animal.id === animalId)?.name
+  const visitor = state?.kind === 'pet' ? getGardenVisitor(state, now) : undefined
+  const visitorName = GARDEN_ANIMALS.find(animal => animal.id === visitor?.animalId)?.name
+  const pets = state?.kind === 'pet' ? [
+    { id: 'starter', pet: state },
+    ...(state.adopted ?? []).map(pet => ({ id: String(pet.visitDay), pet })),
+  ] : []
+  const happyAnimalId = pets.find(({ id }) => id === happyPet)?.pet.animalId
+  const happyName = GARDEN_ANIMALS.find(animal => animal.id === happyAnimalId)?.name
+
+  useEffect(() => {
+    if (kind !== 'pet') return
+    const refresh = () => setNow(Date.now())
+    const timer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [kind])
 
   useEffect(() => {
     if (!rubMode || animalId === undefined) return
@@ -137,8 +153,10 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         }
       }
       setWarm(kind === 'egg' && active)
-      if (active) lastActive.current = now
-      setHappy(kind === 'pet' && lastActive.current > 0 && now < lastActive.current + 850)
+      const petId = gesture.current?.petId
+      if (active && petId) lastActive.current = { petId, at: now }
+      const reaction = lastActive.current
+      setHappyPet(reaction && now < reaction.at + 850 ? reaction.petId : undefined)
       previous = now
       if (!done.current) frame = requestAnimationFrame(tick)
     }
@@ -146,11 +164,11 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     return () => cancelAnimationFrame(frame)
   }, [rubMode, kind, animalId])
 
-  function startRub(event: PointerEvent<HTMLElement>, target: Element = event.currentTarget) {
+  function startRub(event: PointerEvent<HTMLElement>, target: Element = event.currentTarget, petId?: string) {
     if (!rubMode || event.button !== 0 || !event.isPrimary || gesture.current) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, activeUntil: 0, bounds: target.getBoundingClientRect() }
-    setHolding(true)
+    gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, activeUntil: 0, bounds: target.getBoundingClientRect(), petId }
+    setHoldingPet(petId)
   }
 
   function moveRub(event: PointerEvent<HTMLElement>) {
@@ -168,7 +186,18 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   function endRub(event: PointerEvent<HTMLElement>) {
     if (gesture.current?.pointer !== event.pointerId) return
     gesture.current = null
-    setHolding(false)
+    setHoldingPet(undefined)
+  }
+
+  function admitVisitor() {
+    if (state?.kind !== 'pet' || !visitor) return
+    const admittedAt = Date.now()
+    const next = adoptGardenVisitor(state, visitor.visitDay, admittedAt)
+    setNow(admittedAt)
+    if (!next) return
+    onChange(next)
+    setAdoptionNotice(`${visitorName} joined your garden.`)
+    rubButton.current?.focus({ preventScroll: true })
   }
 
   const rubHandlers = {
@@ -187,13 +216,26 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             <p>
               {!state ? 'Your garden is empty. Choose one of three eggs to begin.'
                 : state.kind === 'egg' ? 'Select Rub, then hold and move over the egg for five seconds.'
-                : 'Your animal grows even while you’re away. Select Rub to give it a scratch.'}
+                : `${pets.length} ${pets.length === 1 ? 'animal' : 'animals'} in your garden. Select Rub to give them a scratch.`}
             </p>
+            {visitor && (
+              <div className="garden-visitor-offer">
+                <p>A wild {visitorName} is at the {visitor.side} gate.</p>
+                <Button type="button" size="sm" onClick={admitVisitor}>Let in {visitorName}</Button>
+              </div>
+            )}
           </div>
         </header>
 
         <div className="garden-scene" data-rub={rubMode}>
           <GardenLandscape />
+          {visitor && (
+            <div className={`garden-visitor garden-visitor-${visitor.side} garden-animal`}
+              style={{ '--animal-size': `${getGardenGrowth(visitor, now).width}px` } as CSSProperties}
+              data-stage="juvenile" role="img" aria-label={`Wild ${visitorName} outside the ${visitor.side} gate`}>
+              {renderAnimal(visitor.animalId, 0)}
+            </div>
+          )}
 
           {!state && (
             <div className="garden-choices">
@@ -224,30 +266,34 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
           {state?.kind === 'pet' && (
             <div className="garden-pet-area" {...rubHandlers}
               onPointerDown={event => {
-                const animal = event.target instanceof Element && event.target.closest('.garden-animal')
-                if (animal) startRub(event, animal)
+                const animal = event.target instanceof Element && event.target.closest<HTMLElement>('[data-pet-id]')
+                if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
-              <GardenAnimal state={state} paused={holding} happy={happy} renderAnimal={renderAnimal} />
+              {pets.map(({ id, pet }, index) => (
+                <GardenAnimal key={id} state={pet} petId={id} index={index} now={now}
+                  paused={holdingPet === id} happy={happyPet === id} renderAnimal={renderAnimal} />
+              ))}
             </div>
           )}
         </div>
 
         <footer className="garden-actions">
           <div className="garden-hotbar" role="group" aria-label="Garden actions">
-            <button type="button" className="garden-slot" disabled={!state} aria-pressed={rubMode}
+            <button ref={rubButton} type="button" className="garden-slot" disabled={!state} aria-pressed={rubMode}
               onClick={() => {
                 setRubMode(!rubMode)
                 gesture.current = null
-                setHolding(false)
+                setHoldingPet(undefined)
                 setWarm(false)
-                setHappy(false)
-                lastActive.current = 0
+                setHappyPet(undefined)
+                lastActive.current = null
               }}>
               <HandPalm weight="fill" aria-hidden="true" /> <span>Rub</span>
             </button>
             {Array.from({ length: 6 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
-          <span className="sr-only" role="status">{happy ? `${name} is happy!` : ''}</span>
+          <span className="sr-only" role="status">{adoptionNotice}</span>
+          <span className="sr-only" role="status">{happyName ? `${happyName} is happy!` : ''}</span>
         </footer>
     </main>
   )
