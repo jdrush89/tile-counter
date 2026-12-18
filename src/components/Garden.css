@@ -27,8 +27,11 @@
 .garden-heading h1 { display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 700; }
 .garden-heading h1 svg { color: oklch(0.63 0.16 149); }
 .garden-heading p { font-size: 0.8rem; color: var(--muted-foreground); }
-.garden-visitor-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.65rem; margin-top: 0.35rem; }
-.garden-visitor-offer button { pointer-events: auto; }
+.garden-visitor-offer, .garden-name-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.65rem; margin-top: 0.35rem; }
+.garden-visitor-offer button, .garden-name-form { pointer-events: auto; }
+.garden-name-form label { width: 100%; font-size: 0.8rem; }
+.garden-name-form input { width: min(10rem, 55%); }
+.garden-name-form [role="alert"] { width: 100%; color: var(--destructive); }
 
 .garden-scene {
   --garden-ground-height: max(20cqh, 7.5rem);
@@ -226,8 +229,33 @@
   content: '';
 }
 
-.garden-walker[data-paused="true"], .garden-walker[data-paused="true"] .garden-animal { animation-play-state: paused; }
+.garden-walker:is([data-paused="true"], :has(.garden-animal:focus-visible)),
+.garden-walker:is([data-paused="true"], :has(.garden-animal:focus-visible)) :is(.garden-animal, .garden-name) { animation-play-state: paused; }
+.garden-walker:is(:hover, :focus-within) { z-index: 1; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
+.garden-name {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  visibility: hidden;
+  width: max-content;
+  max-width: 7rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.garden-walker > .garden-name { animation: garden-name-position 24s linear var(--walk-delay) infinite; }
+.garden-walker:has(.garden-animal:is(:hover, :focus-visible, [data-inspected="true"])) > .garden-name,
+.garden-visitor:is(:hover, :focus-visible, [data-inspected="true"]) > .garden-name { visibility: visible; }
+.garden-visitor > .garden-name { left: 0; translate: none; }
 .garden-animal[data-stage="baby"] .garden-eye,
 .garden-animal[data-stage="juvenile"] .garden-eye {
   transform-box: fill-box;
@@ -293,12 +321,13 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
   50% { left: calc(100% - var(--garden-walk-end)); transform: translateX(-100%); }
 }
 @keyframes garden-turn { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+@keyframes garden-name-position { 50% { left: 100%; translate: -100% 0; } }
 @keyframes garden-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 @keyframes garden-bounce { to { translate: 0 -12%; } }
 @keyframes garden-float { from { transform: translateY(3px); } to { transform: translateY(-10px); opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .garden-walker, .garden-animal, .garden-animal[data-happy="true"] > .animal-sprite,
+  .garden-walker, .garden-walker > .garden-name, .garden-animal, .garden-animal[data-happy="true"] > .animal-sprite,
   .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts { animation: none; }
   .garden-walker {
     left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * var(--rest-position));

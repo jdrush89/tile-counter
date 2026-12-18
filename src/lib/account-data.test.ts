@@ -50,14 +50,29 @@ test('garden changes sync independently of tally changes and require a choice on
 
 test('adoptions for the same starter combine across devices and older saves cannot remove them', () => {
   const starter: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 500 }
-  const first = { animalId: 2, hatchedAt: 800, visitDay: 30 }
+  const first = { animalId: 2, hatchedAt: 800, visitDay: 30, name: 'Dort' }
   const sameVisit = { ...first, hatchedAt: 900 }
-  const second = { animalId: 7, hatchedAt: 1000, visitDay: 31 }
+  const second = { animalId: 7, hatchedAt: 1000, visitDay: 31, name: 'Squirtsy' }
   const base = { ...EMPTY_ACCOUNT_DATA, garden: starter }
-  const local = { ...base, garden: { ...starter, adopted: [first] } }
+  const local = { ...base, garden: { ...starter, name: 'Higglesby', adopted: [first] } }
   const remote = { ...base, garden: { ...starter, adopted: [sameVisit, second] } }
-  const expected = { ...base, garden: { ...starter, adopted: [first, second] } }
+  const expected = { ...base, garden: { ...starter, name: 'Higglesby', adopted: [first, second] } }
   assert.deepEqual(mergeAccountData(base, local, remote), { data: expected, conflicts: [] })
   assert.deepEqual(mergeAccountData(base, remote, local), { data: expected, conflicts: [] })
   assert.deepEqual(mergeAccountData(expected, expected, base), { data: expected, conflicts: [] })
+})
+
+test('concurrent adoptions cannot leave duplicate names in the merged garden', () => {
+  const starter: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 500, name: 'Dort' }
+  const base = { ...EMPTY_ACCOUNT_DATA, garden: starter }
+  const local = { ...base, garden: { ...starter, adopted: [{ animalId: 2, hatchedAt: 800, visitDay: 30, name: 'Niblet' }] } }
+  const remote = { ...base, garden: { ...starter, adopted: [{ animalId: 7, hatchedAt: 900, visitDay: 31, name: 'Niblet' }] } }
+  const merged = mergeAccountData(base, local, remote)
+  assert.deepEqual(mergeAccountData(base, remote, local), merged)
+  const garden = merged.data.garden
+  assert.ok(garden?.kind === 'pet' && garden.adopted)
+  assert.equal(garden.adopted.length, 2)
+  assert.equal(garden.adopted[0].name, 'Niblet')
+  assert.notEqual(garden.adopted[1].name, 'Niblet')
+  assert.notEqual(garden.adopted[1].name, 'Dort')
 })

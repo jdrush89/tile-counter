@@ -43,6 +43,8 @@ Animals grow from baby to juvenile to adult on species-specific schedules measur
 
 After your starter hatches, a wild juvenile waits outside the left gate each day. Select **Let in** to adopt it alongside your other animals. Each visitor can be adopted once, and adopted animals grow to adulthood in the Garden.
 
+Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.

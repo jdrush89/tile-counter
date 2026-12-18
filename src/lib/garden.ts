@@ -1,4 +1,4 @@
-export type GardenPet = { animalId: number; hatchedAt: number }
+export type GardenPet = { animalId: number; hatchedAt: number; name?: string }
 export type AdoptedPet = GardenPet & { visitDay: number }
 export type PetGarden = GardenPet & { kind: 'pet'; adopted?: AdoptedPet[] }
 
@@ -8,6 +8,57 @@ export type GardenState =
 
 export const HATCH_TIME_MS = 5_000
 export const GARDEN_DAY_MS = 86_400_000
+export const MAX_GARDEN_NAME_LENGTH = 30
+
+const NAME_STARTS = [
+  'Bam', 'Bibble', 'Bim', 'Blip', 'Boggle', 'Bonk', 'Bumble', 'Chonk', 'Crim', 'Dap',
+  'Dibble', 'Dink', 'Dort', 'Dumple', 'Fidge', 'Fizz', 'Flump', 'Frizzle', 'Gibble', 'Glim',
+  'Gob', 'Gub', 'Higgle', 'Hob', 'Jib', 'Kip', 'Lump', 'Mim', 'Mop', 'Nib',
+  'Noodle', 'Pip', 'Plonk', 'Quibble', 'Scrim', 'Snib', 'Squir', 'Tibble', 'Wobble', 'Zib',
+]
+const NAME_ENDS = [
+  'ball', 'bean', 'bert', 'bo', 'bob', 'boots', 'bottom', 'bun', 'by', 'cakes', 'doodle',
+  'dorf', 'drop', 'ette', 'fin', 'fizz', 'foot', 'kins', 'le', 'let', 'loo', 'muffin',
+  'nip', 'noodle', 'o', 'puff', 'sby', 'snout', 'sprout', 'tsy', 'wick', 'wort',
+]
+const GARDEN_NAMES = ['Dort', ...NAME_STARTS.flatMap(start => NAME_ENDS.map(end => start + end))]
+const nameKey = (name: string) => name.trim().normalize('NFC').toLowerCase()
+
+export function generateGardenName(usedNames: readonly string[], random = Math.random) {
+  const taken = new Set(usedNames.map(nameKey))
+  const start = Math.floor(random() * GARDEN_NAMES.length)
+  for (let offset = 0; offset < GARDEN_NAMES.length; offset++) {
+    const candidate = GARDEN_NAMES[(start + offset) % GARDEN_NAMES.length]
+    if (!taken.has(nameKey(candidate))) return candidate
+  }
+  const base = GARDEN_NAMES[start]
+  let suffix = 2
+  while (taken.has(nameKey(`${base} ${suffix}`))) suffix++
+  return `${base} ${suffix}`
+}
+
+export function getNamedGardenAdoptions(garden: PetGarden) {
+  const named = new Set(garden.name ? [nameKey(garden.name)] : [])
+  const taken = [...named]
+  for (const pet of garden.adopted ?? []) if (pet.name) taken.push(nameKey(pet.name))
+  return (garden.adopted ?? []).map(pet => {
+    const key = pet.name && nameKey(pet.name)
+    if (pet.name && key && !named.has(key)) {
+      named.add(key)
+      return { ...pet, name: pet.name }
+    }
+    const seed = Math.imul(pet.visitDay, 0x9e3779b1) ^ pet.animalId
+    const name = generateGardenName(taken, () => (seed >>> 0) / 0x1_0000_0000)
+    taken.push(name)
+    return { ...pet, name }
+  })
+}
+
+export function validateGardenName(name: string, pets: readonly GardenPet[]) {
+  if (!name.trim()) return 'Enter a name for your animal.'
+  if (name.trim().length > MAX_GARDEN_NAME_LENGTH) return `Use ${MAX_GARDEN_NAME_LENGTH} characters or fewer.`
+  if (pets.some(pet => pet.name && nameKey(pet.name) === nameKey(name))) return 'That name is already in your garden.'
+}
 
 // Adult width in CSS pixels, days to juvenile, and total days to adult.
 export const GARDEN_SPECIES = [
@@ -40,30 +91,36 @@ export function getGardenVisitor(garden: PetGarden, now: number) {
   const seed = Math.imul(visitDay + garden.animalId, 0x9e3779b1) ^ Math.floor(garden.hatchedAt / 1000)
   const animalId = WILD_ANIMAL_IDS[(seed >>> 0) % WILD_ANIMAL_IDS.length]
   const hatchedAt = now - GARDEN_SPECIES[animalId][1] * GARDEN_DAY_MS
-  return { animalId, hatchedAt, visitDay }
+  const usedNames = getNamedGardenAdoptions(garden).map(pet => pet.name)
+  if (garden.name) usedNames.push(garden.name)
+  const name = generateGardenName(usedNames, () => ((seed ^ (seed >>> 16)) >>> 0) / 0x1_0000_0000)
+  return { animalId, hatchedAt, visitDay, name }
 }
 
 export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: number): PetGarden | undefined {
   const visitor = getGardenVisitor(garden, now)
   if (!visitor || visitor.visitDay !== visitDay) return undefined
 
-  const { animalId, hatchedAt } = visitor
   return {
     ...garden,
-    adopted: [...(garden.adopted ?? []), { animalId, visitDay, hatchedAt }],
+    adopted: [...getNamedGardenAdoptions(garden), visitor],
   }
 }
 
 export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGarden {
+  const pickName = (a?: string, b?: string) => a && b ? (a < b ? a : b) : a ?? b
   const adopted = new Map<number, AdoptedPet>()
   for (const pet of [...(local.adopted ?? []), ...(remote.adopted ?? [])]) {
     const previous = adopted.get(pet.visitDay)
-    if (!previous || pet.hatchedAt < previous.hatchedAt ||
-      (pet.hatchedAt === previous.hatchedAt && pet.animalId < previous.animalId)) {
-      adopted.set(pet.visitDay, pet)
-    }
+    const first = !previous || pet.hatchedAt < previous.hatchedAt ||
+      (pet.hatchedAt === previous.hatchedAt && pet.animalId < previous.animalId) ? pet : previous
+    const name = previous?.animalId === pet.animalId ? pickName(previous.name, pet.name) : first.name
+    adopted.set(pet.visitDay, name ? { ...first, name } : first)
   }
-  return { ...local, adopted: [...adopted.values()].sort((a, b) => a.visitDay - b.visitDay) }
+  const name = pickName(local.name, remote.name)
+  const garden = { ...local, ...(name ? { name } : {}) }
+  if (!adopted.size) return garden
+  return { ...garden, adopted: getNamedGardenAdoptions({ ...garden, adopted: [...adopted.values()].sort((a, b) => a.visitDay - b.visitDay) }) }
 }
 
 export function drawGardenEggs<T>(animals: readonly T[], random = Math.random) {
