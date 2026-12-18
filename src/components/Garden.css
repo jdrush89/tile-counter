@@ -256,6 +256,7 @@
 .garden-walker:has(.garden-animal:is(:hover, :focus-visible, [data-inspected="true"])) > .garden-name,
 .garden-visitor:is(:hover, :focus-visible, [data-inspected="true"]) > .garden-name { visibility: visible; }
 .garden-visitor > .garden-name { left: 0; translate: none; }
+.garden-gender { font-size: 0.9em; }
 .garden-animal[data-stage="baby"] .garden-eye,
 .garden-animal[data-stage="juvenile"] .garden-eye {
   transform-box: fill-box;

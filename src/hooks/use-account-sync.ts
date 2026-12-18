@@ -11,6 +11,7 @@ const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
 const gardenPet = z.object({
   animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative(),
   name: z.string().trim().min(1).max(MAX_GARDEN_NAME_LENGTH).optional(),
+  gender: z.enum(['female', 'male']).optional(),
 })
 const dataSchema = z.object({
   tallies: z.array(z.object({
