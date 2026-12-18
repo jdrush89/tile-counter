@@ -29,6 +29,9 @@
 .garden-heading p { font-size: 0.8rem; color: var(--muted-foreground); }
 
 .garden-scene {
+  --garden-ground-height: max(20cqh, 7.5rem);
+  --garden-gate-width: clamp(2.4rem, min(10cqw, 18cqh), 6rem);
+  --garden-walk-edge: calc(var(--garden-gate-width) + 0.5rem);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -39,42 +42,76 @@
 .garden-landscape {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
 }
 
+.garden-sky {
+  position: absolute;
+  width: 100%;
+  height: calc(100% - var(--garden-ground-height));
+}
+
 .garden-sun { fill: oklch(0.94 0.12 90); }
-.garden-hill { fill: oklch(0.78 0.12 145); }
-.garden-lawn { fill: oklch(0.72 0.135 137); }
-.garden-path { fill: none; stroke: oklch(0.86 0.075 85); stroke-width: 8; }
-.garden-path-foreground { stroke-width: 17; }
-.garden-grass { fill: none; stroke: oklch(0.49 0.13 139); stroke-width: 3; stroke-linecap: round; }
-.garden-flowers { fill: none; stroke: oklch(0.84 0.15 341); stroke-width: 10; stroke-linecap: round; }
-.garden-cloud { fill: none; stroke: white; stroke-width: 14; stroke-linecap: round; opacity: 0.62; }
+.garden-cloud { fill: white; opacity: 0.62; }
+.garden-hedge {
+  position: absolute;
+  bottom: var(--garden-ground-height);
+  width: 100%;
+  height: min(17cqh, 7.5rem);
+  fill: oklch(0.81 0.085 150);
+}
+.garden-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--garden-ground-height);
+  border-top: 3px solid oklch(0.48 0.14 137);
+  background: linear-gradient(oklch(0.75 0.16 137), oklch(0.64 0.14 138) 45%, oklch(0.5 0.09 125));
+}
+.garden-plants { display: block; width: 100%; height: min(100%, 8rem); }
+.garden-grass, .garden-stems, .garden-flowers { fill: none; stroke-linecap: round; }
+.garden-grass { stroke: oklch(0.5 0.13 139); stroke-width: 3; }
+.garden-stems { stroke: oklch(0.41 0.13 145); stroke-width: 2.5; }
+.garden-flowers { stroke: oklch(0.86 0.16 347); stroke-width: 8; }
+
+.garden-gate {
+  position: absolute;
+  bottom: var(--garden-ground-height);
+  width: var(--garden-gate-width);
+  height: auto;
+  overflow: visible;
+}
+.garden-gate-left { left: 0; }
+.garden-gate-right { right: 0; transform: scaleX(-1); }
+.garden-gate-posts, .garden-gate-boards { stroke: #56392a; stroke-width: 2; stroke-linejoin: round; }
+.garden-gate-posts { fill: #8c6347; }
+.garden-gate-boards { fill: #bc9064; }
+.garden-gate-grain { fill: none; stroke: #986a49; stroke-width: 1.5; }
+.garden-gate-braces { fill: none; stroke: #79513a; stroke-width: 4; }
+.garden-gate-latch { fill: #493b36; }
+
 .dark .garden-scene { background: oklch(0.32 0.075 260); }
 .dark .garden-sun { fill: oklch(0.88 0.06 95); }
-.dark .garden-hill { fill: oklch(0.43 0.09 153); }
-.dark .garden-lawn { fill: oklch(0.39 0.1 144); }
-.dark .garden-path { stroke: oklch(0.54 0.055 76); }
+.dark .garden-hedge { fill: oklch(0.40 0.07 160); }
+.dark .garden-ground { border-color: oklch(0.35 0.1 144); background: linear-gradient(oklch(0.48 0.11 144), oklch(0.33 0.085 147)); }
 .dark .garden-grass { stroke: oklch(0.59 0.12 143); }
+.dark .garden-gate { filter: brightness(0.8); }
 .dark .garden-cloud { opacity: 0.26; }
 
 .garden-choices {
   position: absolute;
-  inset: auto 0 max(23%, 5rem);
+  inset: auto var(--garden-walk-edge) var(--garden-ground-height);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-content: end;
   gap: clamp(0.25rem, 2vw, 1rem);
   max-width: 31rem;
   margin-inline: auto;
-  padding-inline: 0.75rem;
 }
 
 .garden-choice {
   min-width: 0;
   padding-inline: 0.25rem;
+  overflow-wrap: anywhere;
   text-align: center;
   line-height: 1.2;
   background: var(--card);
@@ -100,7 +137,7 @@
 
 .garden-egg-area {
   position: absolute;
-  bottom: max(23%, 5rem);
+  bottom: var(--garden-ground-height);
   inset-inline: 0;
   display: grid;
   justify-items: center;
@@ -115,7 +152,13 @@
   font-size: 0.875rem;
 }
 
-.garden-egg-area progress { width: min(65%, 11rem); accent-color: var(--primary); }
+.garden-egg-area p { position: absolute; top: calc(100% + 0.35rem); }
+.garden-egg-area progress {
+  position: absolute;
+  top: calc(100% + 2.25rem);
+  width: min(65%, 11rem);
+  accent-color: var(--primary);
+}
 .garden-rub-target { position: relative; padding: 0.85rem; }
 .garden-scene[data-rub="true"] { cursor: grab; }
 .garden-scene[data-rub="true"] .garden-rub-target,
@@ -150,8 +193,8 @@
 
 .garden-walker {
   position: absolute;
-  left: 0;
-  bottom: 27%;
+  left: var(--garden-walk-edge);
+  bottom: var(--garden-ground-height);
   width: min(calc(var(--animal-size) * 0.54), 25cqw, 28cqh);
   animation: garden-walk 24s linear infinite;
 }
@@ -201,7 +244,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
-  width: min(24rem, calc(100vw - 2rem), max(16rem, 115dvh));
+  width: min(24rem, calc(100vw - 2rem), max(15rem, 82dvh));
   padding: 3px;
   border: 2px solid #191a19;
   background: #414441;
@@ -235,10 +278,8 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
 }
 
 @keyframes garden-walk {
-  0%, 100% { left: 6%; bottom: 27%; transform: translateX(0); }
-  25% { bottom: 37%; }
-  50% { left: 94%; bottom: 33%; transform: translateX(-100%); }
-  75% { bottom: 22%; }
+  0%, 100% { left: var(--garden-walk-edge); transform: translateX(0); }
+  50% { left: calc(100% - var(--garden-walk-edge)); transform: translateX(-100%); }
 }
 @keyframes garden-turn { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
 @keyframes garden-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }

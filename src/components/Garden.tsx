@@ -9,6 +9,37 @@ import './Garden.css'
 type RenderAnimal = (animalId: number, phase: number) => ReactNode
 const RUB_GRACE_MS = 180
 
+function GardenLandscape() {
+  return (
+    <div className="garden-landscape" aria-hidden="true">
+      <svg className="garden-sky" viewBox="0 0 800 240" preserveAspectRatio="xMidYMin meet">
+        <circle className="garden-sun" cx="652" cy="106" r="24" />
+        <path className="garden-cloud" d="M65 130q-15-17 13-21 7-21 30-10 23-10 33 8 28 1 19 23ZM370 83q-10-13 13-17 9-17 30-8 22-4 28 10 19 4 15 15ZM517 184q-12-17 12-20 8-18 29-11 20-7 32 9 23 3 19 22Z" />
+      </svg>
+      <svg className="garden-hedge" viewBox="0 0 800 100" preserveAspectRatio="none">
+        <path d="M0 100V58q20-26 50-8 22-38 58-19 38-42 71 3 35-12 63 22 38-14 66 14 32-19 66-3 29-19 62 1 32-32 73-16 26-35 61-19 39-41 74 1 38-17 63 14 41-15 67 21 15-12 26-11v42Z" />
+        <path className="garden-grass" d="M121 98l-5-7m5 7 3-10m77 10 6-7m100 7-4-9m4 9 6-6m173 6 5-7m119 7-5-8m5 8 7-6m68 6 5-10" />
+      </svg>
+      <div className="garden-ground">
+        <svg className="garden-plants" viewBox="0 0 800 88" preserveAspectRatio="none">
+          <path className="garden-grass" d="M28 34l-6-10m6 10 5-13m35 42 5-9m91-25 2-11m-2 11-7-7m121 36 7-11m-7 11-5-7m104-19 6-12m96 40-6-9m6 9 5-12m71-30 6-10m116 37-6-9m6 9 5-13m72-16 7-9" />
+          <path className="garden-stems" d="M105 46V19m0 20-10-8m10 5 10-9m99 44V48m0 17 10-8m124-14V21m0 16-10-8m252 35V35m0 22-10-8m10 4 10-9m132-3V19m0 16-10-8" />
+          <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" />
+        </svg>
+      </div>
+      {(['left', 'right'] as const).map(side => (
+        <svg key={side} className={`garden-gate garden-gate-${side}`} viewBox="0 0 80 96">
+          <path className="garden-gate-posts" d="M4 96V12l6-8 6 8v84ZM64 96V12l6-8 6 8v84Z" />
+          <path className="garden-gate-boards" d="M16 87V34q24-17 48 0v53Z" />
+          <path className="garden-gate-grain" d="M28 28v58m12-59v59m12-58v58" />
+          <path className="garden-gate-braces" d="M17 43h46M17 74h46m-45 0 44-31" />
+          <circle className="garden-gate-latch" cx="57" cy="57" r="4" />
+        </svg>
+      ))}
+    </div>
+  )
+}
+
 function GardenAnimal({ state, happy, paused, renderAnimal }: {
   state: Extract<GardenState, { kind: 'pet' }>
   happy: boolean
@@ -162,18 +193,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         </header>
 
         <div className="garden-scene" data-rub={rubMode}>
-          <svg className="garden-landscape" viewBox="0 0 800 440" preserveAspectRatio="none" aria-hidden="true">
-            <circle className="garden-sun" cx="674" cy="76" r="22" />
-            <path className="garden-hill" d="M0 154Q130 72 282 144T558 127T800 147V440H0Z" />
-            <path className="garden-lawn" d="M0 193Q194 131 412 173T800 158V440H0Z" />
-            <path className="garden-path" d="M-20 274Q161 214 417 250T820 224" />
-            <path className="garden-path garden-path-foreground" d="M-20 389Q161 314 417 338T820 303" />
-            <path className="garden-grass" d="M69 213l3 5 4-7m113 18 3-5 4 5m133-21 4 6 3-8m145 15 3-5 4 6m88-19 4 5 4-8m137 17 4-5 4 5M91 282l4 4 3-6m123 22 4-6 4 6m385-19 3 6 4-9m103 3 4 5 3-7" />
-            <path className="garden-grass" d="M52 309l6 10 5-15m54 100 8-12 5 10m554-110 8 11 7-14m35 113 8-15 8 12M290 301l5 8 8-12m244 109 7-12 7 9" />
-            <path className="garden-grass" d="M176 407v-15m14 14v-26m15 25v-12m432 1v-15m14 16v-25m15 22v-12" />
-            <path className="garden-flowers" d="M176 390h.1m14-12h.1m15 13h.1m432-14h.1m14-10h.1m15 11h.1" />
-            <path className="garden-cloud" d="M66 79h112m376 23h89M221 49h58" />
-          </svg>
+          <GardenLandscape />
 
           {!state && (
             <div className="garden-choices">
