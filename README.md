@@ -37,7 +37,7 @@ The daily challenge is available at `/daily/` relative to the deployed app URL. 
 
 ## Garden
 
-Open **Garden** to choose one of three randomly offered, labeled eggs. Every species has its own egg design. Turn on **Rub**, then hold and move your finger or pointer over the egg for five seconds of rubbing to hatch it. **Rub without dragging** is an alternative. Rub your hatched animal to see it bounce and show hearts.
+Open **Garden** for a full-screen meadow and choose one of three randomly offered, labeled eggs. Every species has its own egg design. Select **Rub** in the bottom action bar, then hold and move your finger or pointer over the egg for five seconds to hatch it. Rub your hatched animal to see it bounce and show hearts. Select **Tallies** to return to the main page.
 
 Animals grow from baby to juvenile to adult on species-specific schedules measured from hatching, even when the app is closed. Garden pets are separate from tile animals and unlocks. Guests save on their device; signed-in gardens sync alongside tallies. If two devices raise different animals before syncing, choose which garden to keep.
 

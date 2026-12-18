@@ -3411,8 +3411,9 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const [forceFeedingAll, setForceFeedingAll] = useState(false)
   const [showCalendar, setShowCalendar] = useState(false)
   const [showGraph, setShowGraph] = useState(false)
-  const [showGarden, setShowGarden] = useState(false)
+  const [showGarden, setShowGarden] = useState(() => new URLSearchParams(window.location.search).get('view') === 'garden')
   const gardenButtonRef = useRef<HTMLButtonElement>(null)
+  const wasInGarden = useRef(false)
   const [goalDay, setGoalDay] = useState(() => getHistoryDateKey(new Date()))
   const [customAmountDialogOpen, setCustomAmountDialogOpen] = useState(false)
   const [customAmountTallyId, setCustomAmountTallyId] = useState<string | null>(null)
@@ -3452,6 +3453,17 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     UNLOCKABLE_ANIMALS.find(a => a.unlockAt > totalTallies),
     [totalTallies]
   )
+
+  useEffect(() => {
+    const updateView = () => setShowGarden(new URLSearchParams(window.location.search).get('view') === 'garden')
+    window.addEventListener('popstate', updateView)
+    return () => window.removeEventListener('popstate', updateView)
+  }, [])
+
+  useEffect(() => {
+    if (!showGarden && wasInGarden.current) gardenButtonRef.current?.focus({ preventScroll: true })
+    wasInGarden.current = showGarden
+  }, [showGarden])
 
   useEffect(() => {
     if (tallies !== undefined && storageLoaded) {
@@ -3767,6 +3779,30 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     setDailyTallyNotes(data.dailyTallyNotes)
   }
 
+  if (showGarden) {
+    const exitGarden = () => {
+      if (window.history.state?.fromTallies === true) {
+        window.history.back()
+      } else {
+        const url = new URL(window.location.href)
+        url.searchParams.delete('view')
+        window.history.replaceState(window.history.state, '', url)
+        setShowGarden(false)
+      }
+    }
+
+    return accountSync.pending ? (
+      <SyncConflictDialog conflict={accountSync.pending} resolve={accountSync.resolveConflicts} />
+    ) : !account && !guestGardenLoaded ? (
+      <p role="status" className="p-4">Loading your garden…</p>
+    ) : (
+      <Garden key={garden ? `${garden.kind}-${garden.animalId}` : 'empty'} state={garden}
+        onChange={account ? accountSync.setGarden : setGuestGarden}
+        onClose={exitGarden}
+        renderAnimal={(animalId, phase) => <RunningAnimal variant={animalId} legPhase={phase} />} />
+    )
+  }
+
   return (
     <div className="min-h-screen bg-background p-4 md:p-8">
       <SettingsMenu theme={theme} setTheme={setTheme} onOpenSnapshots={() => setSnapshotsDialogOpen(true)} />
@@ -3846,7 +3882,12 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
               <ChartLine size={16} weight="bold" />
               Graph
             </Button>
-            <Button ref={gardenButtonRef} variant="outline" size="sm" onClick={() => setShowGarden(true)}
+            <Button ref={gardenButtonRef} variant="outline" size="sm" onClick={() => {
+              const url = new URL(window.location.href)
+              url.searchParams.set('view', 'garden')
+              window.history.pushState({ ...window.history.state, fromTallies: true }, '', url)
+              setShowGarden(true)
+            }}
               disabled={account ? Boolean(accountSync.pending) : !guestGardenLoaded} className="gap-2 hover:text-white">
               <Plant size={16} weight="fill" />
               Garden
@@ -4201,15 +4242,6 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
       </AnimatePresence>
 
       {showGraph && <TallyGraph tallies={currentTallies} events={currentEvents} now={Date.now()} onClose={() => setShowGraph(false)} />}
-      {showGarden && !accountSync.pending && (
-        <Garden key={garden ? `${garden.kind}-${garden.animalId}` : 'empty'} state={garden}
-          onChange={account ? accountSync.setGarden : setGuestGarden}
-          onClose={() => {
-            setShowGarden(false)
-            requestAnimationFrame(() => gardenButtonRef.current?.focus())
-          }}
-          renderAnimal={(animalId, phase) => <RunningAnimal variant={animalId} legPhase={phase} />} />
-      )}
 
       <ColorPickerDialog
         open={colorPickerOpen}
