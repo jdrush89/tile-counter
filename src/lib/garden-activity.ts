@@ -1,0 +1,109 @@
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk'
+
+export type GardenActivity = {
+  id: string
+  x: number
+  facing: -1 | 1
+  action: Activity
+  elapsed: number
+  duration: number
+  stride: number
+  chatCooldown: number
+  partner?: string
+  replies?: boolean
+}
+
+const WALK_SPEED = 0.11
+const RUN_SPEED = 0.28
+const CHAT_DISTANCE = 0.27
+const CHAT_DURATION = 2.2
+const DURATIONS = {
+  walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85],
+} as const
+const ACTIONS = ['walk', 'walk', 'walk', 'look', 'look', 'sit', 'sit', 'run', 'jump'] as const
+
+// Indexed by the shared animal sprite ID, not picker order.
+const NOISES = [
+  'Woof!', 'Meow!', 'Sniff sniff!', 'Chirp!', 'Hiss!', 'Boom!',
+  'Hoo hoo!', 'Rrrrow!', 'Roar!', 'Screech!', 'Gloob!', 'Bloop!',
+  'Chitter!', 'Rumble!', 'Hss-rawr!', 'Grrr...', 'RAWR!', 'Grunt!',
+  'Blub!', 'Chomp!', 'Woooo!', 'Squeak!', 'Schlurp!', 'Achoo!',
+  'Fizz!', 'Honk!', 'Glub!', 'Clack!', 'Neigh!', 'Snuffle!',
+]
+
+export function getGardenNoise(animalId: number) {
+  return NOISES[animalId]
+}
+
+export function startGardenActivity(id: string, index: number, entering: boolean): GardenActivity {
+  const x = entering ? 0 : 0.12 + ((0.31 + index * 0.382) % 1) * 0.76
+  return { id, x, facing: x < 0.5 ? 1 : -1, action: 'walk', elapsed: 0, duration: 1.4 + (index % 4) * 0.43, stride: 0, chatCooldown: 0 }
+}
+
+export function getGardenJump(pet: GardenActivity) {
+  return pet.action === 'jump' ? Math.sin(Math.PI * pet.elapsed / pet.duration) : 0
+}
+
+export function isGardenSpeaking(pet: GardenActivity) {
+  return pet.action === 'talk' && (pet.replies ? pet.elapsed >= 1.15 && pet.elapsed < 2.05 : pet.elapsed >= 0.15 && pet.elapsed < 1.05)
+}
+
+function isSocial(pet: GardenActivity) {
+  return pet.chatCooldown === 0 && (pet.action === 'walk' || pet.action === 'look' || pet.action === 'sit')
+}
+
+function startChat(pet: GardenActivity, other: GardenActivity, replies: boolean): GardenActivity {
+  return {
+    ...pet, action: 'talk', elapsed: 0, duration: CHAT_DURATION, chatCooldown: 8,
+    facing: pet.x < other.x ? 1 : -1, partner: other.id, replies,
+  }
+}
+
+export function stepGardenActivity(
+  pets: readonly GardenActivity[], dt: number, paused: ReadonlySet<string>,
+  reduced: boolean, random = Math.random,
+): GardenActivity[] {
+  const ids = new Set(pets.map(pet => pet.id))
+  const next = pets.map(pet => {
+    if (pet.partner && (paused.has(pet.id) || paused.has(pet.partner) || !ids.has(pet.partner))) {
+      return { ...pet, action: 'look' as const, partner: undefined, elapsed: 0, duration: 1.4 }
+    }
+    if (paused.has(pet.id)) return pet
+    const elapsed = Math.min(pet.duration, pet.elapsed + dt)
+    const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
+    const x = Math.max(0, Math.min(1, pet.x + speed * (elapsed - pet.elapsed) * pet.facing))
+    const turning = !reduced && pet.action === 'look' && pet.elapsed < pet.duration / 2 && elapsed >= pet.duration / 2
+    const walkingOrRunning = pet.action === 'walk' || pet.action === 'run'
+    const reachedEdge = speed > 0 && walkingOrRunning && (pet.facing === 1 ? x === 1 : x === 0)
+    return {
+      ...pet, x, elapsed: reachedEdge ? pet.duration : elapsed,
+      chatCooldown: Math.max(0, pet.chatCooldown - dt),
+      facing: turning ? pet.facing === 1 ? -1 as const : 1 as const : pet.facing,
+      stride: pet.stride + (walkingOrRunning ? Math.abs(x - pet.x) * 64 : 0),
+    }
+  })
+
+  for (let i = 0; i < next.length; i++) {
+    const pet = next[i]
+    if (paused.has(pet.id) || pet.elapsed < pet.duration) continue
+    if (isSocial(pet) && next.length > 1 && random() < 0.55) {
+      const partnerIndex = next.findIndex(other => {
+        const distance = Math.abs(pet.x - other.x)
+        return other.id !== pet.id && !paused.has(other.id) && isSocial(other) && distance >= 0.055 && distance <= CHAT_DISTANCE
+      })
+      if (partnerIndex !== -1) {
+        const partner = next[partnerIndex]
+        next[i] = startChat(pet, partner, false)
+        next[partnerIndex] = startChat(partner, pet, true)
+        continue
+      }
+    }
+    const choices = reduced ? ['look', 'sit'] as const : ACTIONS
+    const action = pet.action === 'talk' ? 'look' : choices[Math.floor(random() * choices.length)]
+    const [min, max] = DURATIONS[action]
+    const moving = action === 'walk' || action === 'run' || action === 'jump'
+    const facing = moving ? pet.x <= 0.06 ? 1 : pet.x >= 0.94 ? -1 : random() < 0.7 ? pet.facing : pet.facing === 1 ? -1 : 1 : pet.facing
+    next[i] = { ...pet, action, facing, elapsed: 0, duration: min + random() * (max - min), partner: undefined }
+  }
+  return next
+}
