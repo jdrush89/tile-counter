@@ -1,0 +1,52 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { GARDEN_ANIMALS } from './animals.ts'
+import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
+
+const unpaused = new Set<string>()
+
+test('activities change gait, turn at the edge, and keep rests on the spot', () => {
+  const start = startGardenActivity('pet', 0, true)
+  const [walk] = stepGardenActivity([start], 0.5, unpaused, false)
+  const [run] = stepGardenActivity([{ ...start, action: 'run' }], 0.5, unpaused, false)
+  assert.ok(run.x > walk.x && walk.x > 0)
+  const [edge] = stepGardenActivity([{ ...run, x: 0.99 }], 0.25, unpaused, false, () => 0)
+  assert.equal(edge.x, 1)
+  assert.equal(edge.facing, -1)
+  const [look] = stepGardenActivity([{ ...start, action: 'look', duration: 2 }], 1.1, unpaused, false)
+  assert.equal(look.x, start.x)
+  assert.equal(look.facing, -start.facing)
+  const [sit] = stepGardenActivity([{ ...start, action: 'sit' }], 0.5, unpaused, false)
+  assert.equal(sit.x, start.x)
+  assert.equal(sit.stride, start.stride)
+})
+
+test('jump returns to ground; petting and reduced motion stop travel', () => {
+  const jump = { ...startGardenActivity('pet', 0, true), action: 'jump' as const, duration: 0.8 }
+  const [midair] = stepGardenActivity([jump], 0.4, unpaused, false)
+  assert.equal(getGardenJump(midair), 1)
+  assert.deepEqual(stepGardenActivity([midair], 0.4, new Set(['pet']), false), [midair])
+  const [landed] = stepGardenActivity([midair], 0.4, unpaused, false, () => 0)
+  assert.equal(getGardenJump(landed), 0)
+  const [reduced] = stepGardenActivity([jump], 0.8, unpaused, true, () => 0)
+  assert.equal(reduced.x, jump.x)
+  assert.equal(reduced.action, 'look')
+})
+
+test('nearby animals face each other and speak in turn; distant animals do not join', () => {
+  const ready = { ...startGardenActivity('first', 0, false), x: 0.35, action: 'look' as const, elapsed: 1.9, duration: 2 }
+  const nearby = { ...startGardenActivity('second', 1, false), x: 0.48 }
+  const far = { ...startGardenActivity('third', 2, false), x: 0.96, facing: -1 as const }
+  const paired = stepGardenActivity([ready, far, nearby], 0.11, unpaused, false, () => 0)
+  assert.deepEqual(paired.map(pet => pet.action), ['talk', 'walk', 'talk'])
+  assert.equal(paired[0].facing, 1)
+  assert.equal(paired[2].facing, -1)
+  const firstTurn = stepGardenActivity(paired, 0.5, unpaused, false)
+  assert.deepEqual(firstTurn.map(isGardenSpeaking), [true, false, false])
+  const reply = stepGardenActivity(firstTurn, 0.85, unpaused, false)
+  assert.deepEqual(reply.map(isGardenSpeaking), [false, false, true])
+  const interrupted = stepGardenActivity(reply, 0.1, new Set(['first']), false)
+  assert.deepEqual(interrupted.map(isGardenSpeaking), [false, false, false])
+  assert.notEqual(getGardenNoise(0), getGardenNoise(1))
+  assert.ok(GARDEN_ANIMALS.every(animal => getGardenNoise(animal.id)))
+})

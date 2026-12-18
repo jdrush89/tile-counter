@@ -201,23 +201,22 @@
 
 .garden-walker {
   position: absolute;
-  left: var(--garden-walk-edge);
+  left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * var(--position));
   bottom: var(--garden-ground-height);
   width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
-  animation: garden-walk 24s linear var(--walk-delay) infinite;
+  translate: calc(-100% * var(--position)) calc(-1 * var(--jump) * clamp(1.25rem, 5cqh, 3rem));
 }
 
 .garden-animal {
   position: relative;
   aspect-ratio: 5 / 4;
-  animation: garden-turn 24s steps(1, end) var(--walk-delay) infinite;
 }
+.garden-walker > .garden-animal { scale: var(--facing) 1; }
 .garden-visitor.garden-animal {
   position: absolute;
   left: 0.25rem;
   bottom: var(--garden-ground-height);
   width: min(calc(var(--animal-size) * 1.15 + 0.65rem), calc(var(--garden-outside-width) - 0.5rem));
-  animation: none;
 }
 .garden-scene[data-rub="true"] .garden-animal::before {
   position: absolute;
@@ -229,16 +228,17 @@
   content: '';
 }
 
-.garden-walker:is([data-paused="true"], :has(.garden-animal:focus-visible)),
-.garden-walker:is([data-paused="true"], :has(.garden-animal:focus-visible)) :is(.garden-animal, .garden-name) { animation-play-state: paused; }
 .garden-walker:is(:hover, :focus-within) { z-index: 1; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
-.garden-name {
+.garden-walker[data-action="sit"] .garden-animal > .animal-sprite {
+  transform: scaleY(0.78);
+  transform-origin: center bottom;
+}
+.garden-name, .garden-speech {
   position: absolute;
   bottom: 100%;
   left: 50%;
   translate: -50% 0;
-  visibility: hidden;
   width: max-content;
   max-width: 7rem;
   padding: 0.15rem 0.45rem;
@@ -252,7 +252,25 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.garden-walker > .garden-name { animation: garden-name-position 24s linear var(--walk-delay) infinite; }
+.garden-name { visibility: hidden; }
+.garden-walker > :is(.garden-name, .garden-speech) {
+  left: calc(100% * var(--label-anchor));
+  translate: calc(-100% * var(--label-anchor)) 0;
+}
+.garden-speech {
+  border-radius: 0.85rem;
+  background: var(--foreground);
+  color: var(--background);
+}
+.garden-speech::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 0.27rem solid transparent;
+  border-top-color: var(--foreground);
+  content: '';
+}
+.garden-walker:has(> .garden-speech) > .garden-name { bottom: calc(100% + 1.8rem); }
 .garden-walker:has(.garden-animal:is(:hover, :focus-visible, [data-inspected="true"])) > .garden-name,
 .garden-visitor:is(:hover, :focus-visible, [data-inspected="true"]) > .garden-name { visibility: visible; }
 .garden-visitor > .garden-name { left: 0; translate: none; }
@@ -317,21 +335,14 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
   background: #818878;
 }
 
-@keyframes garden-walk {
-  0%, 100% { left: var(--garden-walk-edge); transform: translateX(0); }
-  50% { left: calc(100% - var(--garden-walk-end)); transform: translateX(-100%); }
-}
-@keyframes garden-turn { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
-@keyframes garden-name-position { 50% { left: 100%; translate: -100% 0; } }
 @keyframes garden-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 @keyframes garden-bounce { to { translate: 0 -12%; } }
 @keyframes garden-float { from { transform: translateY(3px); } to { transform: translateY(-10px); opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .garden-walker, .garden-walker > .garden-name, .garden-animal, .garden-animal[data-happy="true"] > .animal-sprite,
+  .garden-animal[data-happy="true"] > .animal-sprite,
   .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts { animation: none; }
   .garden-walker {
-    left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * var(--rest-position));
-    transform: translateX(calc(-100% * var(--rest-position)));
+    translate: calc(-100% * var(--position)) 0;
   }
 }

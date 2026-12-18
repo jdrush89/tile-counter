@@ -46,6 +46,8 @@ After your starter hatches, a wild juvenile waits outside the left gate each day
 Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
 Each animal also has a saved gender, shown beside its name when you inspect it.
 
+Garden animals alternate between strolling, looking around, sitting, running, and jumping. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.
