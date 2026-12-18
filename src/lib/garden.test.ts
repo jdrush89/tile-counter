@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { adoptGardenVisitor, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, getGardenGrowth, getGardenVisitor, getRubProgress, HATCH_TIME_MS, type PetGarden } from './garden.ts'
+import { adoptGardenVisitor, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, validateGardenName, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
   const firstThree = GARDEN_ANIMALS.slice(0, 3)
@@ -47,6 +47,7 @@ test('a wild visitor stays the same for the day and can be adopted once', () => 
   assert.ok(garden?.adopted)
   assert.equal(garden.hatchedAt, starter.hatchedAt)
   assert.equal(garden.adopted[0].animalId, visitor.animalId)
+  assert.equal(garden.adopted[0].name, visitor.name)
   assert.equal(getGardenGrowth(garden.adopted[0], later).stage, 'Juvenile')
   assert.equal(adoptGardenVisitor(garden, visitor.visitDay, later), undefined)
 
@@ -54,4 +55,28 @@ test('a wild visitor stays the same for the day and can be adopted once', () => 
   assert.ok(tomorrow)
   assert.equal(adoptGardenVisitor(garden, visitor.visitDay, midnight + GARDEN_DAY_MS), undefined)
   assert.equal(adoptGardenVisitor(garden, tomorrow.visitDay, midnight + GARDEN_DAY_MS)?.adopted?.length, 2)
+  assert.notEqual(tomorrow.name, visitor.name)
+})
+
+test('generated names stay distinct even with repeated random picks and an exhausted pool', () => {
+  const names = ['  dORT ']
+  for (let i = 0; i < 1_300; i++) names.push(generateGardenName(names, () => 0))
+  assert.equal(new Set(names.map(name => name.trim().toLowerCase())).size, names.length)
+  assert.ok(names.includes('Higglesby'))
+  assert.ok(names.includes('Squirtsy'))
+  assert.ok(names.includes('Dort 2'))
+})
+
+test('older adoptees get stable names without taking existing names', () => {
+  const garden: PetGarden = {
+    kind: 'pet', animalId: 0, hatchedAt: 500, name: 'Squirtsy',
+    adopted: [{ animalId: 1, hatchedAt: 900, visitDay: 30 }, { animalId: 2, hatchedAt: 1000, visitDay: 31, name: 'Dort' }],
+  }
+  const pets = getNamedGardenAdoptions(garden)
+  assert.deepEqual(getNamedGardenAdoptions(garden), pets)
+  assert.equal(pets[1].name, 'Dort')
+  assert.equal(new Set([garden.name, ...pets.map(pet => pet.name)]).size, 3)
+  assert.match(validateGardenName(' dort ', pets) ?? '', /already/)
+  assert.match(validateGardenName('  ', pets) ?? '', /Enter/)
+  assert.equal(validateGardenName('Higglesby', pets), undefined)
 })
