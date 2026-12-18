@@ -1,4 +1,4 @@
-type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk'
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk' | 'eat'
 
 export type GardenActivity = {
   id: string
@@ -11,6 +11,7 @@ export type GardenActivity = {
   chatCooldown: number
   partner?: string
   replies?: boolean
+  foodId?: number
 }
 
 const WALK_SPEED = 0.11

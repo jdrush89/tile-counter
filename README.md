@@ -48,6 +48,8 @@ Each animal also has a saved gender, shown beside its name when you inspect it.
 
 Garden animals alternate between strolling, looking around, sitting, running, and jumping. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
 
+Select **Feed**, the second hotbar action, then click or tap above the grass inside the garden to drop a food bag. Animals race to the bags, but only one can eat each bag. Drop as many as you like; uneaten bags disappear eight seconds after being dropped.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.
