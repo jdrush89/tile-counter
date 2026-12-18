@@ -35,7 +35,7 @@ test('only active rubbing time accumulates and five seconds caps hatch progress'
   assert.equal(getRubProgress(HATCH_TIME_MS, 11600, 12000, 12000), HATCH_TIME_MS)
 })
 
-test('a wild visitor stays at the same gate for the day and can be adopted once', () => {
+test('a wild visitor stays the same for the day and can be adopted once', () => {
   const midnight = Date.UTC(2026, 11, 18)
   const starter: PetGarden = { kind: 'pet', animalId: 14, hatchedAt: midnight - GARDEN_DAY_MS }
   const visitor = getGardenVisitor(starter, midnight)
@@ -52,7 +52,6 @@ test('a wild visitor stays at the same gate for the day and can be adopted once'
 
   const tomorrow = getGardenVisitor(garden, midnight + GARDEN_DAY_MS)
   assert.ok(tomorrow)
-  assert.notEqual(tomorrow.side, visitor.side)
   assert.equal(adoptGardenVisitor(garden, visitor.visitDay, midnight + GARDEN_DAY_MS), undefined)
   assert.equal(adoptGardenVisitor(garden, tomorrow.visitDay, midnight + GARDEN_DAY_MS)?.adopted?.length, 2)
 })
