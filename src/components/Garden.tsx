@@ -3,7 +3,7 @@ import { ArrowLeft, HandPalm, Heart, Plant } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { adoptGardenVisitor, drawGardenEggs, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, MAX_GARDEN_NAME_LENGTH, validateGardenName, type GardenPet, type GardenState } from '@/lib/garden'
+import { adoptGardenVisitor, drawGardenEggs, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, MAX_GARDEN_NAME_LENGTH, validateGardenName, type GardenPet, type GardenState } from '@/lib/garden'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
 
@@ -47,6 +47,8 @@ function GardenAnimal({ state, petId, index, entering, now, happy, paused, inspe
   const [phase, setPhase] = useState(0)
   const [walkDelay] = useState(() => entering ? 0 : -(index * 9.17 % 24))
   const growth = getGardenGrowth(state, now)
+  const gender = getGardenGender(state)
+  const genderSymbol = gender === 'female' ? '♀' : '♂'
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (reduced.matches || (paused && !happy)) return
@@ -71,10 +73,13 @@ function GardenAnimal({ state, petId, index, entering, now, happy, paused, inspe
         '--rest-position': (0.5 + index * 0.382) % 1,
       } as CSSProperties}>
         <div className="garden-animal" data-pet-id={petId} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="img"
-          tabIndex={0} data-name-target={petId} data-inspected={inspected} aria-label={`${state.name ? `${state.name}, ` : ''}${growth.stage} ${name}`}>
+          tabIndex={0} data-name-target={petId} data-inspected={inspected}
+          aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}`}>
           {renderAnimal(state.animalId, phase)}
         </div>
-        {state.name && <span className="garden-name" aria-hidden="true">{state.name}</span>}
+        {state.name && (
+          <span className="garden-name">{state.name} <span className="garden-gender" aria-label={gender}>{genderSymbol}</span></span>
+        )}
         {happy && (
           <div className="garden-hearts" aria-hidden="true">
             <Heart weight="fill" /><Heart weight="fill" /><Heart weight="fill" />
@@ -158,7 +163,10 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         setProgress(total.current)
         if (total.current >= HATCH_TIME_MS) {
           done.current = true
-          latestChange.current({ kind: 'pet', animalId, hatchedAt: Date.now() })
+          latestChange.current({
+            kind: 'pet', animalId, hatchedAt: Date.now(),
+            gender: Math.random() < 0.5 ? 'female' : 'male',
+          })
         }
       }
       setWarm(kind === 'egg' && active)
@@ -272,9 +280,11 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             <div className="garden-visitor garden-animal"
               style={{ '--animal-size': `${getGardenGrowth(visitor, now).width}px` } as CSSProperties}
               data-stage="juvenile" role="img" tabIndex={0} data-name-target="visitor" data-inspected={inspectedPet === 'visitor'}
-              aria-label={`${visitor.name}, wild ${visitorName} outside the left gate`}>
+              aria-label={`${visitor.name}, ${visitor.gender}, wild ${visitorName} outside the left gate`}>
               {renderAnimal(visitor.animalId, 0)}
-              <span className="garden-name" aria-hidden="true">{visitor.name}</span>
+              <span className="garden-name">{visitor.name} <span className="garden-gender" aria-label={visitor.gender}>
+                {visitor.gender === 'female' ? '♀' : '♂'}
+              </span></span>
             </div>
           )}
 

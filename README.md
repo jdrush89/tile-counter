@@ -44,6 +44,7 @@ Animals grow from baby to juvenile to adult on species-specific schedules measur
 After your starter hatches, a wild juvenile waits outside the left gate each day. Select **Let in** to adopt it alongside your other animals. Each visitor can be adopted once, and adopted animals grow to adulthood in the Garden.
 
 Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
+Each animal also has a saved gender, shown beside its name when you inspect it.
 
 ## Accounts and sync
 

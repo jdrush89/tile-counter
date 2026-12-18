@@ -1,4 +1,5 @@
-export type GardenPet = { animalId: number; hatchedAt: number; name?: string }
+export type GardenGender = 'female' | 'male'
+export type GardenPet = { animalId: number; hatchedAt: number; name?: string; gender?: GardenGender }
 export type AdoptedPet = GardenPet & { visitDay: number }
 export type PetGarden = GardenPet & { kind: 'pet'; adopted?: AdoptedPet[] }
 
@@ -9,6 +10,12 @@ export type GardenState =
 export const HATCH_TIME_MS = 5_000
 export const GARDEN_DAY_MS = 86_400_000
 export const MAX_GARDEN_NAME_LENGTH = 30
+
+export function getGardenGender(pet: GardenPet): GardenGender {
+  if (pet.gender) return pet.gender
+  const seed = Math.imul(pet.animalId + 1, 0x9e3779b1) ^ Math.floor(pet.hatchedAt / GARDEN_DAY_MS)
+  return (seed >>> 0) % 2 === 0 ? 'female' : 'male'
+}
 
 const NAME_STARTS = [
   'Bam', 'Bibble', 'Bim', 'Blip', 'Boggle', 'Bonk', 'Bumble', 'Chonk', 'Crim', 'Dap',
@@ -94,7 +101,8 @@ export function getGardenVisitor(garden: PetGarden, now: number) {
   const usedNames = getNamedGardenAdoptions(garden).map(pet => pet.name)
   if (garden.name) usedNames.push(garden.name)
   const name = generateGardenName(usedNames, () => ((seed ^ (seed >>> 16)) >>> 0) / 0x1_0000_0000)
-  return { animalId, hatchedAt, visitDay, name }
+  const gender = (seed >>> 1) % 2 === 0 ? 'female' as const : 'male' as const
+  return { animalId, hatchedAt, visitDay, name, gender }
 }
 
 export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: number): PetGarden | undefined {
@@ -109,16 +117,29 @@ export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: num
 
 export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGarden {
   const pickName = (a?: string, b?: string) => a && b ? (a < b ? a : b) : a ?? b
+  const pickGender = (a?: GardenGender, b?: GardenGender) =>
+    a && b ? (a < b ? a : b) : a ?? b
   const adopted = new Map<number, AdoptedPet>()
   for (const pet of [...(local.adopted ?? []), ...(remote.adopted ?? [])]) {
     const previous = adopted.get(pet.visitDay)
     const first = !previous || pet.hatchedAt < previous.hatchedAt ||
       (pet.hatchedAt === previous.hatchedAt && pet.animalId < previous.animalId) ? pet : previous
-    const name = previous?.animalId === pet.animalId ? pickName(previous.name, pet.name) : first.name
-    adopted.set(pet.visitDay, name ? { ...first, name } : first)
+    const sameAnimal = previous?.animalId === pet.animalId
+    const name = sameAnimal ? pickName(previous.name, pet.name) : first.name
+    const gender = sameAnimal ? pickGender(previous.gender, pet.gender) : first.gender
+    adopted.set(pet.visitDay, {
+      ...first,
+      ...(name ? { name } : {}),
+      ...(gender ? { gender } : {}),
+    })
   }
   const name = pickName(local.name, remote.name)
-  const garden = { ...local, ...(name ? { name } : {}) }
+  const gender = pickGender(local.gender, remote.gender)
+  const garden = {
+    ...local,
+    ...(name ? { name } : {}),
+    ...(gender ? { gender } : {}),
+  }
   if (!adopted.size) return garden
   return { ...garden, adopted: getNamedGardenAdoptions({ ...garden, adopted: [...adopted.values()].sort((a, b) => a.visitDay - b.visitDay) }) }
 }
