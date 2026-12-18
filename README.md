@@ -35,6 +35,12 @@ To move entries, select one or more entries and a destination date, then save th
 
 The daily challenge is available at `/daily/` relative to the deployed app URL. Its four rounds are generated deterministically from the player's local calendar date.
 
+## Garden
+
+Open **Garden** to choose one of three randomly offered, labeled eggs. Every species has its own egg design. Turn on **Rub**, then hold and move your finger or pointer over the egg for five seconds of rubbing to hatch it. **Rub without dragging** is an alternative. Rub your hatched animal to see it bounce and show hearts.
+
+Animals grow from baby to juvenile to adult on species-specific schedules measured from hatching, even when the app is closed. Garden pets are separate from tile animals and unlocks. Guests save on their device; signed-in gardens sync alongside tallies. If two devices raise different animals before syncing, choose which garden to keep.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.

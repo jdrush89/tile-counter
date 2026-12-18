@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
-import { Plus, Trash, Minus, Check, PencilSimple, Lock, Megaphone, PersonSimpleTaiChi, CalendarBlank, CaretLeft, CaretRight, X, NotePencil, Trophy, CaretDown, CaretUp, Palette, GearSix, Sun, Moon, Camera, DownloadSimple, UploadSimple, FloppyDisk, Target, ChartLine } from '@phosphor-icons/react'
+import { Plus, Trash, Minus, Check, PencilSimple, Lock, Megaphone, PersonSimpleTaiChi, CalendarBlank, CaretLeft, CaretRight, X, NotePencil, Trophy, CaretDown, CaretUp, Palette, GearSix, Sun, Moon, Camera, DownloadSimple, UploadSimple, FloppyDisk, Target, ChartLine, Plant } from '@phosphor-icons/react'
 import { Textarea } from '@/components/ui/textarea'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast, Toaster } from 'sonner'
@@ -25,6 +25,9 @@ import {
 import type { Tally, TallyEvent, DailyTallyNote } from '@/lib/account-data'
 import { applyHistoryEdits, getHistoryDateKey, searchHistory, type HistoryEdits } from '@/lib/history'
 import { getGoal, getGoalTotals } from '@/lib/goals'
+import { ANIMAL_OPTIONS, DAILY_ANIMALS, NO_ANIMAL, UNLOCKABLE_ANIMALS } from '@/lib/animals'
+import { Garden } from '@/components/Garden'
+import type { GardenState } from '@/lib/garden'
 
 const COLORS = [
   'oklch(0.65 0.2 250)',
@@ -219,55 +222,6 @@ function ColorPickerDialog({
   )
 }
 
-const BASE_ANIMALS = [
-  { id: 0, name: 'Dog', unlockAt: 0 },
-  { id: 1, name: 'Cat', unlockAt: 0 },
-  { id: 2, name: 'Bunny', unlockAt: 0 },
-  { id: 3, name: 'Bird', unlockAt: 0 },
-  { id: 11, name: 'Banana', unlockAt: 0 },
-  { id: 12, name: 'Squirrel', unlockAt: 0 },
-  { id: 22, name: 'Snail', unlockAt: 0 },
-  { id: 23, name: 'Germ', unlockAt: 0 },
-  { id: 24, name: 'Beer', unlockAt: 0 },
-  { id: 25, name: 'Walrus', unlockAt: 0 },
-  { id: 26, name: 'Blobfish', unlockAt: 0 },
-]
-
-const UNLOCKABLE_ANIMALS = [
-  { id: 17, name: 'Alligator', unlockAt: 10 },
-  { id: 4, name: 'Snake', unlockAt: 20 },
-  { id: 5, name: 'Ostrich', unlockAt: 40 },
-  { id: 6, name: 'Gorilla', unlockAt: 60 },
-  { id: 7, name: 'Panther', unlockAt: 80 },
-  { id: 8, name: 'Dragon', unlockAt: 100 },
-]
-
-const FREE_ANIMALS = [
-  { id: 9, name: 'Griffin', unlockAt: 0 },
-  { id: 10, name: 'Cthulhu', unlockAt: 0 },
-  { id: 13, name: 'Sasquatch', unlockAt: 0 },
-  { id: 14, name: 'Lizard King', unlockAt: 0 },
-  { id: 15, name: 'Zombie', unlockAt: 0 },
-  { id: 16, name: 'T-Rex', unlockAt: 0 },
-  { id: 18, name: 'Anglerfish', unlockAt: 0 },
-  { id: 19, name: 'Shark', unlockAt: 0 },
-  { id: 20, name: 'Whale', unlockAt: 0 },
-  { id: 21, name: 'Mouse Pat', unlockAt: 0 },
-  { id: 27, name: 'Dice', unlockAt: 0 },
-]
-
-// Keep the daily roster stable so the same date generates the same rounds.
-const DAILY_ANIMALS = [...BASE_ANIMALS, ...UNLOCKABLE_ANIMALS, ...FREE_ANIMALS]
-const NO_ANIMAL = -1
-const ANIMAL_OPTIONS = [
-  { id: NO_ANIMAL, name: 'No animal', unlockAt: 0 },
-  ...BASE_ANIMALS,
-  ...FREE_ANIMALS,
-  { id: 28, name: 'Unicorn', unlockAt: 0 },
-  { id: 29, name: 'Anteater', unlockAt: 0 },
-  ...UNLOCKABLE_ANIMALS,
-]
-
 function AnimalPicker({ value, total, onSelect }: { value: number; total: number; onSelect: (id: number) => void }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -315,7 +269,7 @@ function RunningDog({ legPhase }: { legPhase: number }) {
       <ellipse cx="25" cy="20" rx="14" ry="9" fill="white" fillOpacity="0.9" />
       <circle cx="38" cy="15" r="7" fill="white" fillOpacity="0.9" />
       <ellipse cx="41" cy="14" rx="2.5" ry="3" fill="white" />
-      <circle cx="40" cy="13" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="40" cy="13" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <ellipse cx="43" cy="16" rx="2" ry="1.5" fill="white" fillOpacity="0.7" />
       <path d="M35 9 Q38 4 36 8" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" />
       <path d="M38 8 Q42 3 40 7" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" />
@@ -349,8 +303,8 @@ function RunningCat({ legPhase }: { legPhase: number }) {
       <circle cx="38" cy="16" r="6" fill="white" fillOpacity="0.9" />
       <path d="M33 12 L31 6 L35 11" fill="white" fillOpacity="0.9" />
       <path d="M41 10 L43 4 L38 9" fill="white" fillOpacity="0.9" />
-      <circle cx="36" cy="15" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-      <circle cx="40" cy="15" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="36" cy="15" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="40" cy="15" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <ellipse cx="38" cy="18" rx="1.5" ry="1" fill="white" fillOpacity="0.6" />
       <line x1="42" y1="16" x2="48" y2="14" stroke="white" strokeWidth="1" strokeLinecap="round" />
       <line x1="42" y1="18" x2="48" y2="18" stroke="white" strokeWidth="1" strokeLinecap="round" />
@@ -391,8 +345,8 @@ function RunningBunny({ legPhase }: { legPhase: number }) {
           <ellipse cx="38" cy="8" rx="2.5" ry="8" fill="white" fillOpacity="0.9" />
           <ellipse cx="38" cy="8" rx="1.2" ry="5" fill="oklch(0.7 0.1 0)" fillOpacity="0.3" />
         </g>
-        <circle cx="32" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="37" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="32" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="37" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <ellipse cx="34.5" cy="22" rx="1.5" ry="1" fill="white" fillOpacity="0.6" />
         <circle cx="12" cy="26" r="4" fill="white" fillOpacity="0.9" />
         <g transform={`rotate(${legKick}, 28, 32)`}>
@@ -417,7 +371,7 @@ function RunningBird({ legPhase }: { legPhase: number }) {
         <ellipse cx="25" cy="24" rx="10" ry="8" fill="white" fillOpacity="0.9" />
         <circle cx="36" cy="18" r="6" fill="white" fillOpacity="0.9" />
         <path d="M40 17 L48 16 L40 19 Z" fill="white" fillOpacity="0.8" />
-        <circle cx="38" cy="16" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="38" cy="16" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <g transform={`rotate(${-wingFlap}, 25, 20)`}>
           <ellipse cx="20" cy="14" rx="8" ry="4" fill="white" fillOpacity="0.85" />
         </g>
@@ -457,8 +411,8 @@ function RunningSnake({ legPhase }: { legPhase: number }) {
         opacity="0.9"
       />
       <circle cx="42" cy={21 + wave2} r="4" fill="white" fillOpacity="0.9" />
-      <circle cx="40" cy={20 + wave2} r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-      <circle cx="44" cy={20 + wave2} r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="40" cy={20 + wave2} r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="44" cy={20 + wave2} r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <path
         d={`M46 ${22 + wave2} L${48 + tongueFlick} ${21 + wave2} M${47 + tongueFlick} ${21 + wave2} L${49 + tongueFlick} ${20 + wave2} M${47 + tongueFlick} ${21 + wave2} L${49 + tongueFlick} ${23 + wave2}`}
         stroke="white"
@@ -517,12 +471,12 @@ function RunningSnail({ legPhase }: { legPhase: number }) {
         <g transform={`rotate(${eyeWiggle}, 36, 25)`}>
           <path d="M36 25 Q35 17 33 11" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.9" />
           <circle cx="33" cy="10" r="2.4" fill="white" fillOpacity="0.95" />
-          <circle cx="33" cy="10" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.75" />
+          <circle className="garden-eye" cx="33" cy="10" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.75" />
         </g>
         <g transform={`rotate(${-eyeWiggle}, 41, 25)`}>
           <path d="M41 25 Q42 17 44 11" stroke="white" strokeWidth="2" strokeLinecap="round" fill="none" opacity="0.9" />
           <circle cx="44" cy="10" r="2.4" fill="white" fillOpacity="0.95" />
-          <circle cx="44" cy="10" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.75" />
+          <circle className="garden-eye" cx="44" cy="10" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.75" />
         </g>
         <path
           d="M36 29 Q39 31 42 29"
@@ -547,8 +501,8 @@ function RunningGerm({ legPhase }: { legPhase: number }) {
     <svg viewBox="0 0 50 40" className="w-full h-full">
       <g transform={`translate(${wobble * 0.15}, 0) scale(${pulse}, ${pulse})`} style={{ transformOrigin: '25px 20px' }}>
         <circle cx="25" cy="20" r="10" fill="white" fillOpacity="0.92" />
-        <circle cx="21" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.25" />
-        <circle cx="29" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.25" />
+        <circle className="garden-eye" cx="21" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.25" />
+        <circle className="garden-eye" cx="29" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.25" />
         <circle cx="25" cy="24" r="2.5" fill="white" fillOpacity="0.55" />
         <g transform={`rotate(${wobble}, 25, 20)`}>
           <path d="M25 10 L25 3" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
@@ -595,8 +549,8 @@ function RunningBeer({ legPhase }: { legPhase: number }) {
         <circle cx="19" cy="8" r="3" fill="white" fillOpacity="0.7" />
         <circle cx="24" cy="7" r="3.5" fill="white" fillOpacity="0.7" />
         <circle cx="30" cy="8" r="3" fill="white" fillOpacity="0.7" />
-        <circle cx="22" cy="20" r="1.3" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="28" cy="20" r="1.3" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="22" cy="20" r="1.3" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="28" cy="20" r="1.3" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <path d="M22 24 Q25 26 28 24" stroke="oklch(0.25 0 0)" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity="0.55" />
         <g transform={`rotate(${legSwing}, 21, 31)`}>
           <line x1="21" y1="31" x2="19" y2="38" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
@@ -625,8 +579,8 @@ function RunningWalrus({ legPhase }: { legPhase: number }) {
         </g>
         <circle cx="34" cy="19" r="9" fill="white" fillOpacity="0.9" />
         <path d="M29 14 L32 15 M36 15 L39 14" stroke="oklch(0.25 0 0)" strokeWidth="1.2" strokeLinecap="round" />
-        <circle cx="31" cy="17" r="1.2" fill="oklch(0.25 0 0)" />
-        <circle cx="37" cy="17" r="1.2" fill="oklch(0.25 0 0)" />
+        <circle className="garden-eye" cx="31" cy="17" r="1.2" fill="oklch(0.25 0 0)" />
+        <circle className="garden-eye" cx="37" cy="17" r="1.2" fill="oklch(0.25 0 0)" />
         <ellipse cx="34" cy="22" rx="6" ry="4" fill="white" fillOpacity="0.8" />
         <path d="M31 24 L32 32 L34 24 M35 24 L37 32 L38 24" fill="white" fillOpacity="0.7" />
         <ellipse cx="34" cy="21" rx="2" ry="1.2" fill="oklch(0.25 0 0)" />
@@ -649,8 +603,8 @@ function SwimmingBlobfish({ legPhase }: { legPhase: number }) {
         <path d="M12 21 Q15 10 29 10 Q43 10 46 21 Q48 30 39 33 Q30 37 19 32 Q11 29 12 21 Z" fill="white" fillOpacity="0.9" />
         <path d="M17 25 Q15 32 22 32 Q25 31 26 28" fill="white" fillOpacity="0.8" />
         <ellipse cx="32" cy="21" rx="4" ry="5" fill="white" fillOpacity="0.8" />
-        <circle cx="26" cy="17" r="1.5" fill="oklch(0.25 0 0)" />
-        <circle cx="38" cy="17" r="1.5" fill="oklch(0.25 0 0)" />
+        <circle className="garden-eye" cx="26" cy="17" r="1.5" fill="oklch(0.25 0 0)" />
+        <circle className="garden-eye" cx="38" cy="17" r="1.5" fill="oklch(0.25 0 0)" />
         <path d="M27 29 Q32 25 38 29" stroke="oklch(0.25 0 0)" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.7" />
       </g>
     </svg>
@@ -682,7 +636,7 @@ function RunningDice({ legPhase }: { legPhase: number }) {
         </g>
         <rect x="15" y="7" width="20" height="20" rx="3" fill="white" stroke="oklch(0.35 0.02 255)" strokeWidth="1" />
         {[[19.5, 11.5], [30.5, 11.5], [25, 17], [19.5, 22.5], [30.5, 22.5]].map(([cx, cy]) => (
-          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="1.5" fill="oklch(0.28 0.02 255)" />
+          <circle key={`${cx}-${cy}`} className={cy === 11.5 ? 'garden-eye' : undefined} cx={cx} cy={cy} r="1.5" fill="oklch(0.28 0.02 255)" />
         ))}
       </g>
     </svg>
@@ -705,7 +659,7 @@ function RunningUnicorn({ legPhase }: { legPhase: number }) {
       <path d="M11 24 C12 19 21 18 27 20 L30 13 L30 7 L34 10 C38 9 40 12 41 14 L46 17 Q48 21 43 22 L36 20 L34 26 C31 33 12 33 11 24 Z" fill="white" stroke="oklch(0.45 0.1 315)" strokeWidth="0.9" strokeLinejoin="round" />
       <path d="M34 10 C27 7 28 16 22 17 Q26 19 28 17 Q27 21 24 22 C31 23 32 15 34 10 Z" fill="white" fillOpacity="0.8" />
       <path d="M37 11 L43 3 L41 14 Z" fill="white" fillOpacity="0.7" stroke="oklch(0.55 0.12 75)" strokeWidth="0.7" strokeLinejoin="round" />
-      <circle cx="37" cy="15" r="1.15" fill="oklch(0.25 0.04 315)" />
+      <circle className="garden-eye" cx="37" cy="15" r="1.15" fill="oklch(0.25 0.04 315)" />
       <circle cx="44" cy="18.5" r="0.75" fill="oklch(0.45 0.1 315)" />
     </svg>
   )
@@ -725,7 +679,7 @@ function RunningAnteater({ legPhase }: { legPhase: number }) {
       <path d="M10 23 C10 15 21 12 29 16 L31 13 Q36 11 38 17 L44 24 Q46 27 43 28 Q37 28 32 23 C30 33 11 33 10 23 Z" fill="white" stroke="oklch(0.35 0.035 55)" strokeWidth="0.9" />
       <path d="M29 16 Q24 17 20 25 L18 30 Q22 31 26 29 L32 19 Z" fill="white" fillOpacity="0.8" />
       <circle cx="31" cy="14" r="2.2" fill="white" fillOpacity="0.8" />
-      <circle cx="35" cy="17" r="1.1" fill="oklch(0.24 0.03 55)" />
+      <circle className="garden-eye" cx="35" cy="17" r="1.1" fill="oklch(0.24 0.03 55)" />
       <path d={`M43 27 Q44 31 46 32 Q48 ${33 + tongueCurl} 48 ${29 + tongueCurl}`} stroke="var(--animal-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
       <ellipse cx="43.5" cy="25" rx="1.6" ry="1.1" transform="rotate(42, 43.5, 25)" fill="oklch(0.24 0.03 55)" />
     </svg>
@@ -746,7 +700,7 @@ function RunningOstrich({ legPhase }: { legPhase: number }) {
       </g>
       <path d={`M28 22 Q34 ${14 + neckBob} 38 ${10 + neckBob}`} stroke="white" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.9" />
       <circle cx="40" cy={8 + neckBob} r="4" fill="white" fillOpacity="0.9" />
-      <circle cx="42" cy={7 + neckBob} r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="42" cy={7 + neckBob} r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <path d={`M44 ${9 + neckBob} L48 ${10 + neckBob}`} stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
       <g transform={`rotate(${frontLegAngle}, 24, 30)`}>
         <line x1="24" y1="30" x2="24" y2="40" stroke="white" strokeWidth="2" strokeLinecap="round" />
@@ -770,8 +724,8 @@ function RunningGorilla({ legPhase }: { legPhase: number }) {
         <circle cx="32" cy="14" r="6" fill="white" fillOpacity="0.9" />
         <ellipse cx="28" cy="12" rx="2" ry="2.5" fill="white" fillOpacity="0.7" />
         <ellipse cx="36" cy="12" rx="2" ry="2.5" fill="white" fillOpacity="0.7" />
-        <circle cx="30" cy="14" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="34" cy="14" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="30" cy="14" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="34" cy="14" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <ellipse cx="32" cy="17" rx="2.5" ry="1.5" fill="white" fillOpacity="0.6" />
         <g transform={`rotate(${armSwing}, 30, 22)`}>
           <path d="M30 22 Q36 28 38 36" stroke="white" strokeWidth="4" fill="none" strokeLinecap="round" opacity="0.9" />
@@ -804,8 +758,8 @@ function RunningPanther({ legPhase }: { legPhase: number }) {
       <circle cx="40" cy="16" r="5" fill="white" fillOpacity="0.9" />
       <path d="M37 13 L35 8 L38 12" fill="white" fillOpacity="0.9" />
       <path d="M42 12 L44 7 L41 11" fill="white" fillOpacity="0.9" />
-      <circle cx="38" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-      <circle cx="42" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="38" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="42" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <ellipse cx="40" cy="18" rx="1.5" ry="0.8" fill="white" fillOpacity="0.6" />
       <g transform={`rotate(${frontLegAngle}, 32, 24)`}>
         <line x1="32" y1="24" x2="32" y2="38" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
@@ -842,8 +796,8 @@ function RunningDragon({ legPhase }: { legPhase: number }) {
       <circle cx="38" cy="20" r="5" fill="white" fillOpacity="0.9" />
       <path d="M36 16 L34 12 L37 15" fill="white" fillOpacity="0.9" />
       <path d="M40 15 L42 11 L40 15" fill="white" fillOpacity="0.9" />
-      <circle cx="36" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-      <circle cx="40" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="36" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+      <circle className="garden-eye" cx="40" cy="19" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
       <ellipse cx="38" cy="22" rx="1.5" ry="1" fill="white" fillOpacity="0.6" />
       <path
         d={`M43 21 L${46 + fireFlicker} 20 L${48 + fireFlicker} 21 L${46 + fireFlicker} 22 L43 21`}
@@ -885,7 +839,7 @@ function RunningGriffin({ legPhase }: { legPhase: number }) {
         <ellipse cx="38" cy="16" rx="5" ry="4.5" fill="white" fillOpacity="0.9" />
         <path d="M42 16 L48 15 L42 18 Z" fill="white" fillOpacity="0.95" />
         <path d="M42 16.5 L46 16" stroke="white" strokeWidth="0.5" opacity="0.5" />
-        <circle cx="40" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="40" cy="15" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <path d="M35 12 Q33 8 36 11" fill="white" fillOpacity="0.9" />
         <path d="M39 11 Q38 7 41 10" fill="white" fillOpacity="0.9" />
         <ellipse cx="36" cy="14" rx="1.5" ry="2" fill="white" fillOpacity="0.6" />
@@ -938,8 +892,8 @@ function RunningCthulhu({ legPhase }: { legPhase: number }) {
         <ellipse cx="26" cy="14" rx="8" ry="7" fill="white" fillOpacity="0.9" />
         <circle cx="22" cy="12" r="2.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
         <circle cx="30" cy="12" r="2.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="22" cy="12" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
-        <circle cx="30" cy="12" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="22" cy="12" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="30" cy="12" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <path d={`M22 18 Q${20 + tentacleWave1} 28 ${18 + tentacleWave1} 38`} stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.9" />
         <path d={`M25 19 Q${24 + tentacleWave2} 30 ${22 + tentacleWave2} 40`} stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.9" />
         <path d={`M27 19 Q${28 + tentacleWave3} 30 ${30 + tentacleWave3} 40`} stroke="white" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.9" />
@@ -981,8 +935,8 @@ function RunningBanana({ legPhase }: { legPhase: number }) {
           strokeLinecap="round"
           opacity="0.9"
         />
-        <ellipse cx="18" cy="16" rx="1.5" ry="2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <ellipse cx="26" cy="14" rx="1.5" ry="2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <ellipse className="garden-eye" cx="18" cy="16" rx="1.5" ry="2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <ellipse className="garden-eye" cx="26" cy="14" rx="1.5" ry="2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <path
           d="M20 22 Q22 24 24 22"
           stroke="oklch(0.25 0 0)"
@@ -1030,8 +984,8 @@ function RunningSquirrel({ legPhase }: { legPhase: number }) {
         <circle cx="34" cy="18" r="5" fill="white" fillOpacity="0.9" />
         <ellipse cx="31" cy="14" rx="2" ry="3" fill="white" fillOpacity="0.9" />
         <ellipse cx="37" cy="14" rx="2" ry="3" fill="white" fillOpacity="0.9" />
-        <circle cx="32" cy="17" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="36" cy="17" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="32" cy="17" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="36" cy="17" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <ellipse cx="34" cy="20" rx="1.5" ry="1" fill="white" fillOpacity="0.6" />
         <ellipse cx="38" cy="19" rx="1" ry="1.5" fill="white" fillOpacity="0.7" />
         <g transform={`rotate(${frontLegAngle}, 28, 26)`}>
@@ -1067,8 +1021,8 @@ function RunningSasquatch({ legPhase }: { legPhase: number }) {
         <ellipse cx="27" cy="10" rx="5" ry="3" fill="white" fillOpacity="0.85" />
         <path d="M21 10 Q19 6 22 8" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
         <path d="M33 10 Q35 6 32 8" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
-        <circle cx="23" cy="13" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="31" cy="13" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="23" cy="13" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="31" cy="13" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <ellipse cx="27" cy="17" rx="3" ry="2" fill="white" fillOpacity="0.6" />
         <circle cx="26" cy="16.5" r="0.6" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
         <circle cx="28" cy="16.5" r="0.6" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
@@ -1131,8 +1085,8 @@ function RunningLizardKing({ legPhase }: { legPhase: number }) {
         <path d="M44 14 L46 8 L42 13" fill="white" fillOpacity="0.85" />
         <circle cx="36" cy="20" r="2.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
         <circle cx="44" cy="20" r="2.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="36" cy="20" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
-        <circle cx="44" cy="20" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="36" cy="20" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="44" cy="20" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <ellipse cx="40" cy="24" rx="3" ry="2" fill="white" fillOpacity="0.6" />
         <circle cx="39" cy="23.5" r="0.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
         <circle cx="41" cy="23.5" r="0.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
@@ -1204,8 +1158,8 @@ function RunningZombie({ legPhase }: { legPhase: number }) {
           <path d="M32 5 Q34 3 31 6" stroke="white" strokeWidth="1.5" fill="none" opacity="0.7" />
           <circle cx="24" cy="11" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.6" />
           <circle cx="30" cy="10" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.6" />
-          <circle cx="24" cy="11" r="0.8" fill="oklch(0.25 0 0)" fillOpacity="0.9" />
-          <circle cx="30" cy="10" r="0.8" fill="oklch(0.25 0 0)" fillOpacity="0.9" />
+          <circle className="garden-eye" cx="24" cy="11" r="0.8" fill="oklch(0.25 0 0)" fillOpacity="0.9" />
+          <circle className="garden-eye" cx="30" cy="10" r="0.8" fill="oklch(0.25 0 0)" fillOpacity="0.9" />
           <path d="M25 15 Q27 17 29 15" stroke="oklch(0.25 0 0)" strokeOpacity="0.5" strokeWidth="1.5" fill="none" strokeLinecap="round" />
           <path d="M26 16 L26 17 M28 16 L28 17" stroke="white" strokeWidth="0.8" strokeLinecap="round" opacity="0.6" />
         </g>
@@ -1280,7 +1234,7 @@ function RunningTRex({ legPhase }: { legPhase: number }) {
           opacity="0.7"
         />
         <circle cx="46" cy="16" r="3" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="46" cy="16" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="46" cy="16" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <path d="M38 12 L36 6" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
         <path d="M42 11 L42 5" stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
         <g transform={`rotate(${armWiggle}, 34, 28)`}>
@@ -1349,7 +1303,7 @@ function RunningAlligator({ legPhase }: { legPhase: number }) {
           opacity="0.6"
         />
         <circle cx="42" cy="16" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="42" cy="16" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="42" cy="16" r="1" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <ellipse cx="44" cy="14" rx="1.5" ry="1" fill="white" fillOpacity="0.7" />
         <g transform={`rotate(${legSwing}, 28, 28)`}>
           <path d="M28 28 Q30 32 28 36" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" />
@@ -1425,7 +1379,7 @@ function SwimmingAnglerfish({ legPhase }: { legPhase: number }) {
           fillOpacity={0.9}
         />
         <circle cx="32" cy="18" r="4" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="33" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="33" cy="17" r="2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <path 
           d={`M40 ${20 - jawOpen * 0.3} Q46 ${18 - jawOpen * 0.5} 50 ${20 - jawOpen * 0.3}`}
           stroke="white" 
@@ -1508,7 +1462,7 @@ function SwimmingShark({ legPhase }: { legPhase: number }) {
           opacity="0.6"
         />
         <circle cx="40" cy="18" r="2.5" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="40" cy="18" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="40" cy="18" r="1.2" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <path 
           d={`M46 ${18 - jawOpen * 0.3} Q50 ${17 - jawOpen * 0.5} 54 ${18 - jawOpen * 0.3}`}
           stroke="white" 
@@ -1579,7 +1533,7 @@ function SwimmingWhale({ legPhase }: { legPhase: number }) {
           <ellipse cx="48" cy="36" rx="6" ry="3" fill="white" fillOpacity="0.75" />
         </g>
         <circle cx="50" cy="20" r="3" fill="oklch(0.25 0 0)" fillOpacity="0.5" />
-        <circle cx="51" cy="19" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
+        <circle className="garden-eye" cx="51" cy="19" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.8" />
         <path 
           d="M56 24 Q60 26 58 28" 
           stroke="white" 
@@ -1629,8 +1583,8 @@ function RunningMousePat({ legPhase }: { legPhase: number }) {
           <ellipse cx="44" cy="33" rx="6" ry="5" fill="white" fillOpacity="0.85" />
           <ellipse cx="44" cy="25" rx="6.5" ry="5.5" fill="white" fillOpacity="0.9" />
           <circle cx="44" cy="16" r="7" fill="white" fillOpacity="0.9" />
-          <circle cx="41" cy="15" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-          <circle cx="47" cy="15" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+          <circle className="garden-eye" cx="41" cy="15" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+          <circle className="garden-eye" cx="47" cy="15" r="1.8" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
           <path d="M40 12 Q41 13 42 12" stroke="oklch(0.25 0 0)" strokeOpacity="0.5" strokeWidth="1" fill="none" strokeLinecap="round" />
           <path d="M46 12 Q47 13 48 12" stroke="oklch(0.25 0 0)" strokeOpacity="0.5" strokeWidth="1" fill="none" strokeLinecap="round" />
           <path d="M42 20 Q44 18 46 20" stroke="oklch(0.25 0 0)" strokeOpacity="0.5" strokeWidth="1.2" fill="none" strokeLinecap="round" />
@@ -1645,8 +1599,8 @@ function RunningMousePat({ legPhase }: { legPhase: number }) {
         <path d="M6 13 L7 14" stroke="oklch(0.7 0.1 0)" strokeWidth="1" strokeLinecap="round" fillOpacity="0.3" />
         <path d="M21 18 L24 8 L18 16" fill="white" fillOpacity="0.9" />
         <path d="M22 13 L21 14" stroke="oklch(0.7 0.1 0)" strokeWidth="1" strokeLinecap="round" fillOpacity="0.3" />
-        <circle cx="11" cy="21" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
-        <circle cx="17" cy="21" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="11" cy="21" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
+        <circle className="garden-eye" cx="17" cy="21" r="1.5" fill="oklch(0.25 0 0)" fillOpacity="0.7" />
         <ellipse cx="14" cy="24" rx="2" ry="1.2" fill="white" fillOpacity="0.6" />
         <circle cx="14" cy="23.5" r="0.6" fill="oklch(0.7 0.1 0)" fillOpacity="0.5" />
         <ellipse cx="9" cy="25" rx="2" ry="1.5" fill="oklch(0.7 0.1 0)" fillOpacity="0.25" />
@@ -3427,7 +3381,9 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const [purchasedAnimals, setPurchasedAnimals, purchasedAnimalsLoaded] = useStorage<number[]>(`purchased-animals-${deviceId}`, [])
   const [guestEvents, setGuestEvents, tallyEventsLoaded] = useStorage<TallyEvent[]>(`tally-events-${deviceId}`, [])
   const [guestNotes, setGuestNotes, dailyTallyNotesLoaded] = useStorage<DailyTallyNote[]>(`daily-tally-notes-${deviceId}`, [])
+  const [guestGarden, setGuestGarden, guestGardenLoaded] = useStorage<GardenState | null>(`garden-${deviceId}`, null)
   const accountSync = useAccountSync(account?.id ?? null, deviceId)
+  const garden = account ? accountSync.data?.garden : guestGarden ?? undefined
   const tallies = account ? accountSync.data?.tallies : guestTallies
   const setTallies = account ? accountSync.setTallies : setGuestTallies
   const tallyEvents = account ? accountSync.data?.tallyEvents : guestEvents
@@ -3455,6 +3411,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const [forceFeedingAll, setForceFeedingAll] = useState(false)
   const [showCalendar, setShowCalendar] = useState(false)
   const [showGraph, setShowGraph] = useState(false)
+  const [showGarden, setShowGarden] = useState(false)
+  const gardenButtonRef = useRef<HTMLButtonElement>(null)
   const [goalDay, setGoalDay] = useState(() => getHistoryDateKey(new Date()))
   const [customAmountDialogOpen, setCustomAmountDialogOpen] = useState(false)
   const [customAmountTallyId, setCustomAmountTallyId] = useState<string | null>(null)
@@ -3888,6 +3846,11 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
               <ChartLine size={16} weight="bold" />
               Graph
             </Button>
+            <Button ref={gardenButtonRef} variant="outline" size="sm" onClick={() => setShowGarden(true)}
+              disabled={account ? Boolean(accountSync.pending) : !guestGardenLoaded} className="gap-2 hover:text-white">
+              <Plant size={16} weight="fill" />
+              Garden
+            </Button>
             <Button variant="outline" size="sm" className="hover:text-white" asChild>
               <a href={`${import.meta.env.BASE_URL}daily/`} className="gap-2">
                 <Target size={16} weight="bold" />
@@ -4238,6 +4201,15 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
       </AnimatePresence>
 
       {showGraph && <TallyGraph tallies={currentTallies} events={currentEvents} now={Date.now()} onClose={() => setShowGraph(false)} />}
+      {showGarden && !accountSync.pending && (
+        <Garden key={garden ? `${garden.kind}-${garden.animalId}` : 'empty'} state={garden}
+          onChange={account ? accountSync.setGarden : setGuestGarden}
+          onClose={() => {
+            setShowGarden(false)
+            requestAnimationFrame(() => gardenButtonRef.current?.focus())
+          }}
+          renderAnimal={(animalId, phase) => <RunningAnimal variant={animalId} legPhase={phase} />} />
+      )}
 
       <ColorPickerDialog
         open={colorPickerOpen}

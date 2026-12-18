@@ -1,4 +1,5 @@
 import type { GoalDirection, GoalPeriod } from './goals'
+import type { GardenState } from './garden'
 
 export interface Tally {
   id: string
@@ -28,6 +29,7 @@ export interface AccountData {
   tallies: Tally[]
   tallyEvents: TallyEvent[]
   dailyTallyNotes: DailyTallyNote[]
+  garden?: GardenState
 }
 
 export const EMPTY_ACCOUNT_DATA: AccountData = { tallies: [], tallyEvents: [], dailyTallyNotes: [] }
@@ -37,6 +39,7 @@ export interface SyncConflict {
   label: string
   local: unknown
   remote: unknown
+  kind?: 'garden'
 }
 
 function same(left: unknown, right: unknown) {
@@ -97,5 +100,19 @@ export function mergeAccountData(
       data.dailyTallyNotes.push(...value.notes)
     }
   }
+  // Older clients can omit the garden when syncing; absence is not a deletion.
+  let garden = local.garden ?? remote.garden
+  if (local.garden && remote.garden && !same(local.garden, remote.garden) && !same(remote.garden, base.garden)) {
+    if (same(local.garden, base.garden)) garden = remote.garden
+    else {
+      let id = ':garden'
+      while (before.has(id) || here.has(id) || there.has(id)) id += ':'
+      if (!choices[id]) {
+        conflicts.push({ id, label: 'Garden', kind: 'garden', local: local.garden, remote: remote.garden })
+      }
+      if (choices[id] === 'remote') garden = remote.garden
+    }
+  }
+  if (garden) data.garden = garden
   return { data, conflicts }
 }

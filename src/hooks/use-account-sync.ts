@@ -5,7 +5,9 @@ import { readStorage, writeStorage } from '@/hooks/use-storage'
 import { EMPTY_ACCOUNT_DATA, mergeAccountData, type AccountData, type SyncConflict } from '@/lib/account-data'
 import { supabase } from '@/lib/supabase'
 import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
+import { GARDEN_SPECIES } from '@/lib/garden'
 
+const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
 const dataSchema = z.object({
   tallies: z.array(z.object({
     id: z.string(), title: z.string(), count: z.number(), color: z.string(),
@@ -18,6 +20,10 @@ const dataSchema = z.object({
   dailyTallyNotes: z.array(z.object({
     tallyId: z.string(), date: z.string(), note: z.string(),
   }).passthrough()),
+  garden: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('egg'), animalId: gardenAnimalId }),
+    z.object({ kind: z.literal('pet'), animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative() }),
+  ]).nullish().transform(garden => garden ?? undefined),
 }).refine(data => new Set(data.tallies.map(tally => tally.id)).size === data.tallies.length, 'Duplicate tally IDs need to be resolved before syncing').transform(data => ({
   ...data,
   tallies: data.tallies.map(tally => ({ ...tally, animalType: tally.animalType ?? 0 })),
@@ -85,13 +91,14 @@ export function useAccountSync(userId: string | null, deviceId: string) {
         if (!acquired) throw new Error('This account is already open in another tab. Close that tab and reload.')
       }
 
-      const [stored, tallies, tallyEvents, dailyTallyNotes] = await Promise.all([
+      const [stored, tallies, tallyEvents, dailyTallyNotes, garden] = await Promise.all([
         readStorage<Cache>(`account-sync-${userId}`),
         readStorage<AccountData['tallies']>(`tallies-${deviceId}`),
         readStorage<AccountData['tallyEvents']>(`tally-events-${deviceId}`),
         readStorage<AccountData['dailyTallyNotes']>(`daily-tally-notes-${deviceId}`),
+        readStorage<AccountData['garden']>(`garden-${deviceId}`),
       ])
-      const guest = dataSchema.parse({ tallies: tallies ?? [], tallyEvents: tallyEvents ?? [], dailyTallyNotes: dailyTallyNotes ?? [] })
+      const guest = dataSchema.parse({ tallies: tallies ?? [], tallyEvents: tallyEvents ?? [], dailyTallyNotes: dailyTallyNotes ?? [], garden })
       if (!active) return
       if (!stored) {
         persist({ data: guest, base: EMPTY_ACCOUNT_DATA, revision: null, guestBase: guest })
@@ -234,5 +241,6 @@ export function useAccountSync(userId: string | null, deviceId: string) {
     setTallies: ((value) => setField('tallies', value)) as Setter<AccountData['tallies']>,
     setTallyEvents: ((value) => setField('tallyEvents', value)) as Setter<AccountData['tallyEvents']>,
     setDailyTallyNotes: ((value) => setField('dailyTallyNotes', value)) as Setter<AccountData['dailyTallyNotes']>,
+    setGarden: (value: NonNullable<AccountData['garden']>) => setField('garden', value),
   }
 }
