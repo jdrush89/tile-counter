@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, HandPalm, Heart, Plant } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { adoptGardenVisitor, drawGardenEggs, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, MAX_GARDEN_NAME_LENGTH, validateGardenName, type GardenPet, type GardenState } from '@/lib/garden'
 import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
+import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
+import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
 
@@ -72,6 +74,7 @@ function GardenAnimal({ state, motion, index, now, happy, inspected, renderAnima
           tabIndex={0} data-name-target={id} data-inspected={inspected}
           aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}`}>
           {sprite}
+          {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
         </div>
         {state.name && (
           <span className="garden-name">{state.name} <span className="garden-gender" aria-label={gender}>{genderSymbol}</span></span>
@@ -87,18 +90,39 @@ function GardenAnimal({ state, motion, index, now, happy, inspected, renderAnima
   )
 }
 
-function GardenResidents({ pets, entering, now, holding, happy, inspected, renderAnimal }: {
+function GardenResidents({ pets, entering, now, holding, happy, inspected, feeding, renderAnimal }: {
   pets: readonly { id: string; pet: GardenPet }[]
   entering?: string
   now: number
   holding?: string
   happy?: string
   inspected?: string
+  feeding: boolean
   renderAnimal: RenderAnimal
 }) {
   const [motion, setMotion] = useState<GardenActivity[]>([])
   const previous = useRef<GardenActivity[]>([])
   const area = useRef<HTMLDivElement>(null)
+  const foodLayer = useRef<HTMLDivElement>(null)
+  const [food, setFood] = useState<GardenFood[]>([])
+  const foodRef = useRef<GardenFood[]>([])
+  const nextFoodId = useRef(0)
+
+  function dropFood(event: MouseEvent<HTMLDivElement>) {
+    if (!feeding || event.detail === 0 || !foodLayer.current) return
+    const { left, right, bottom, width } = foodLayer.current.getBoundingClientRect()
+    if (!width || event.clientX < left || event.clientX > right || event.clientY >= bottom) return
+    const height = bottom - event.clientY
+    const bag = {
+      id: nextFoodId.current++,
+      x: (event.clientX - left) / width,
+      height,
+      droppedAt: Date.now(),
+      fallMs: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.min(800, 90 + Math.sqrt(height) * 25),
+    }
+    foodRef.current = [...foodRef.current, bag]
+    setFood(foodRef.current)
+  }
 
   useEffect(() => {
     const saved = new Map(previous.current.map(pet => [pet.id, pet]))
@@ -118,14 +142,33 @@ function GardenResidents({ pets, entering, now, holding, happy, inspected, rende
       if (happy) paused.add(happy)
       const focused = area.current?.querySelector<HTMLElement>('[data-pet-id]:focus-visible')?.dataset.petId
       if (focused) paused.add(focused)
-      previous.current = stepGardenActivity(previous.current, dt, paused, reduced.matches)
+      const halfWidths = new Map<string, number>()
+      const width = foodRef.current.length ? foodLayer.current?.clientWidth : undefined
+      if (width) {
+        area.current?.querySelectorAll<HTMLElement>('[data-pet-id]').forEach(animal => {
+          if (animal.dataset.petId) halfWidths.set(animal.dataset.petId, Math.min(0.49, animal.offsetWidth / (2 * width)))
+        })
+      }
+      const fed = stepGardenFeeding(previous.current, foodRef.current, Date.now(), dt, paused, reduced.matches, halfWidths)
+      if (fed.food.length !== foodRef.current.length) {
+        foodRef.current = fed.food
+        setFood(fed.food)
+      }
+      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches)
       setMotion(previous.current)
     }, 33)
     return () => window.clearInterval(timer)
   }, [pets, entering, holding, happy])
 
   return (
-    <div ref={area}>
+    <div ref={area} className="garden-residents" onClick={dropFood}>
+      <div ref={foodLayer} className="garden-food-layer" aria-hidden="true">
+        {food.map(bag => <img key={bag.id} src={foodBag} alt="" draggable={false} className="garden-food" style={{
+          left: `${bag.x * 100}%`,
+          '--drop-height': `${bag.height}px`,
+          animationDuration: `${bag.fallMs}ms`,
+        } as CSSProperties} />)}
+      </div>
       {motion.map((activity, index) => {
         const resident = pets[index]
         if (resident?.id !== activity.id) return null
@@ -152,7 +195,9 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   renderAnimal: RenderAnimal
 }) {
   const [eggs] = useState(() => drawGardenEggs(GARDEN_ANIMALS))
-  const [rubMode, setRubMode] = useState(false)
+  const [tool, setTool] = useState<'rub' | 'feed'>()
+  const rubMode = tool === 'rub'
+  const feedMode = tool === 'feed' && state?.kind === 'pet'
   const [progress, setProgress] = useState(0)
   const [warm, setWarm] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -252,6 +297,15 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     setHoldingPet(undefined)
   }
 
+  function selectTool(next: 'rub' | 'feed') {
+    setTool(tool === next ? undefined : next)
+    gesture.current = null
+    setHoldingPet(undefined)
+    setWarm(false)
+    setHappyPet(undefined)
+    lastActive.current = null
+  }
+
   function admitVisitor() {
     if (state?.kind !== 'pet' || !visitor) return
     const admittedAt = Date.now()
@@ -294,7 +348,8 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             <p>
               {!state ? 'Your garden is empty. Choose one of three eggs to begin.'
                 : state.kind === 'egg' ? 'Select Rub, then hold and move over the egg for five seconds.'
-                : `${pets.length} ${pets.length === 1 ? 'animal' : 'animals'} in your garden. Select Rub to give them a scratch.`}
+                : feedMode ? 'Click or tap above the grass inside the garden to drop food.'
+                : `${pets.length} ${pets.length === 1 ? 'animal' : 'animals'} in your garden. Select Rub to scratch them or Feed to drop food.`}
             </p>
             {state?.kind === 'pet' && !state.name && (
               <form className="garden-name-form" onSubmit={nameStarter}>
@@ -315,8 +370,9 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
           </div>
         </header>
 
-        <div className="garden-scene" data-rub={rubMode}
+        <div className="garden-scene" data-rub={rubMode} data-feed={feedMode}
           onClick={event => {
+            if (feedMode) return
             const target = event.target instanceof Element && event.target.closest<HTMLElement>('[data-name-target]')
             const id = target ? target.dataset.nameTarget : undefined
             setInspectedPet(current => current === id ? undefined : id)
@@ -367,7 +423,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
                 if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
               <GardenResidents pets={pets} entering={admittedPet} now={now} holding={holdingPet} happy={happyPet}
-                inspected={inspectedPet} renderAnimal={renderAnimal} />
+                inspected={inspectedPet} feeding={feedMode} renderAnimal={renderAnimal} />
             </div>
           )}
         </div>
@@ -375,17 +431,14 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         <footer className="garden-actions">
           <div className="garden-hotbar" role="group" aria-label="Garden actions">
             <button ref={rubButton} type="button" className="garden-slot" disabled={!state} aria-pressed={rubMode}
-              onClick={() => {
-                setRubMode(!rubMode)
-                gesture.current = null
-                setHoldingPet(undefined)
-                setWarm(false)
-                setHappyPet(undefined)
-                lastActive.current = null
-              }}>
+              onClick={() => selectTool('rub')}>
               <HandPalm weight="fill" aria-hidden="true" /> <span>Rub</span>
             </button>
-            {Array.from({ length: 6 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
+            <button type="button" className="garden-slot" disabled={state?.kind !== 'pet'} aria-pressed={feedMode}
+              onClick={() => selectTool('feed')}>
+              <img src={foodBag} alt="" /> <span>Feed</span>
+            </button>
+            {Array.from({ length: 5 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{happyName ? `${happyName} is happy!` : ''}</span>

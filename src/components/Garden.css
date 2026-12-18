@@ -188,7 +188,22 @@
   pointer-events: none;
 }
 
-.garden-pet-area { position: absolute; inset: 0; }
+.garden-pet-area, .garden-residents { position: absolute; inset: 0; }
+.garden-scene[data-feed="true"] { cursor: url('./garden-feed-cursor.svg') 22 28, crosshair; }
+.garden-food-layer {
+  position: absolute;
+  inset: 0 var(--garden-walk-end) var(--garden-ground-height) var(--garden-walk-edge);
+  z-index: 1;
+  pointer-events: none;
+}
+.garden-food {
+  position: absolute;
+  bottom: -3px;
+  width: clamp(1.35rem, 4cqw, 1.9rem);
+  translate: -50% 0;
+  animation: garden-food-drop ease-in forwards;
+}
+@keyframes garden-food-drop { from { transform: translateY(calc(-1 * var(--drop-height))); } }
 .garden-stage-info {
   position: absolute;
   top: 38%;
@@ -234,6 +249,23 @@
   transform: scaleY(0.78);
   transform-origin: center bottom;
 }
+.garden-walker[data-action="eat"] .garden-animal > .animal-sprite {
+  transform-origin: center bottom;
+  animation: garden-nibble 180ms ease-in-out infinite alternate;
+}
+.garden-food-crumbs {
+  position: absolute;
+  bottom: 13%;
+  left: 76%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e7af65;
+  box-shadow: 6px -4px #a76b3d, 9px 3px #f4cd8a;
+  animation: garden-float 280ms ease-out infinite;
+  pointer-events: none;
+}
+@keyframes garden-nibble { to { transform: rotate(7deg) scaleY(0.9); } }
 .garden-name, .garden-speech {
   position: absolute;
   bottom: 100%;
@@ -323,7 +355,7 @@
   line-height: 1.1;
   text-shadow: 0 1px #232623;
 }
-.garden-slot svg { width: clamp(0.85rem, 4vw, 1.4rem); height: auto; }
+.garden-slot :is(svg, img) { width: clamp(0.85rem, 4vw, 1.4rem); height: auto; }
 button.garden-slot:not(:disabled) { cursor: pointer; }
 button.garden-slot:disabled { color: #d3d5d0; }
 button.garden-slot:not(:disabled):hover { background: #737b6d; }
@@ -341,7 +373,9 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .garden-animal[data-happy="true"] > .animal-sprite,
-  .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts { animation: none; }
+  .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts,
+  .garden-food, .garden-food-crumbs,
+  .garden-walker[data-action="eat"] .garden-animal > .animal-sprite { animation: none; }
   .garden-walker {
     translate: calc(-100% * var(--position)) 0;
   }
