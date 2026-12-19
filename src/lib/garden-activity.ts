@@ -1,4 +1,4 @@
-type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk' | 'eat'
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk' | 'eat' | 'sleep'
 
 export type GardenActivity = {
   id: string
@@ -64,12 +64,12 @@ export function stepGardenActivity(
   pets: readonly GardenActivity[], dt: number, paused: ReadonlySet<string>,
   reduced: boolean, random = Math.random,
 ): GardenActivity[] {
-  const ids = new Set(pets.map(pet => pet.id))
+  const awake = new Set(pets.filter(pet => pet.action !== 'sleep').map(pet => pet.id))
   const next = pets.map(pet => {
-    if (pet.partner && (paused.has(pet.id) || paused.has(pet.partner) || !ids.has(pet.partner))) {
+    if (pet.partner && (paused.has(pet.id) || paused.has(pet.partner) || !awake.has(pet.partner))) {
       return { ...pet, action: 'look' as const, partner: undefined, elapsed: 0, duration: 1.4 }
     }
-    if (paused.has(pet.id)) return pet
+    if (paused.has(pet.id) || pet.action === 'sleep') return pet
     const elapsed = Math.min(pet.duration, pet.elapsed + dt)
     const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
     const x = Math.max(0, Math.min(1, pet.x + speed * (elapsed - pet.elapsed) * pet.facing))
@@ -86,7 +86,7 @@ export function stepGardenActivity(
 
   for (let i = 0; i < next.length; i++) {
     const pet = next[i]
-    if (paused.has(pet.id) || pet.elapsed < pet.duration) continue
+    if (paused.has(pet.id) || pet.action === 'sleep' || pet.elapsed < pet.duration) continue
     if (isSocial(pet) && next.length > 1 && random() < 0.55) {
       const partnerIndex = next.findIndex(other => {
         const distance = Math.abs(pet.x - other.x)

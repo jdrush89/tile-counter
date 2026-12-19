@@ -21,7 +21,7 @@ export function stepGardenFeeding(
   const landed = Array.from(food.values()).filter(bag => now >= bag.droppedAt + bag.fallMs)
   const arrivals = new Map<number, { id: string; distance: number }>()
   const next = pets.map(pet => {
-    if (paused.has(pet.id)) return pet
+    if (paused.has(pet.id) || pet.action === 'sleep') return pet
     if (pet.action === 'eat' && pet.elapsed + dt < pet.duration) {
       busy.add(pet.id)
       return { ...pet, elapsed: pet.elapsed + dt }
