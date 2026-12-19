@@ -12,6 +12,8 @@ const gardenPet = z.object({
   animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative(),
   name: z.string().trim().min(1).max(MAX_GARDEN_NAME_LENGTH).optional(),
   gender: z.enum(['female', 'male']).optional(),
+  lastRubbedAt: z.number().int().nonnegative().optional(),
+  lastFedAt: z.number().int().nonnegative().optional(),
 })
 const dataSchema = z.object({
   tallies: z.array(z.object({
@@ -251,6 +253,6 @@ export function useAccountSync(userId: string | null, deviceId: string) {
     setTallies: ((value) => setField('tallies', value)) as Setter<AccountData['tallies']>,
     setTallyEvents: ((value) => setField('tallyEvents', value)) as Setter<AccountData['tallyEvents']>,
     setDailyTallyNotes: ((value) => setField('dailyTallyNotes', value)) as Setter<AccountData['dailyTallyNotes']>,
-    setGarden: (value: NonNullable<AccountData['garden']>) => setField('garden', value),
+    setGarden: (value: AccountData['garden'] | ((previous: AccountData['garden']) => AccountData['garden'])) => setField('garden', value),
   }
 }

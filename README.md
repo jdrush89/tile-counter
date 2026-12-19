@@ -50,6 +50,8 @@ Garden animals alternate between strolling, looking around, sitting, running, an
 
 Select **Feed**, the second hotbar action, then click or tap above the grass inside the garden to drop a food bag. Animals race to the bags, but only one can eat each bag. Drop as many as you like; uneaten bags disappear eight seconds after being dropped.
 
+Select an animal to see its name, gender, age, happiness, and hunger in the top-right stats card. Rubbing refills happiness, and eating a bag refills the hunger meter (how well fed the animal is). From full, happiness takes 14 real days to empty and hunger takes 7, even while the Garden is closed.
+
 ## Accounts and sync
 
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). In SQL Editor, run `supabase/migrations/20261120100000_account_tallies.sql`. It creates the account data table with row-level security so each account can access only its own data.

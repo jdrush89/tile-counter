@@ -62,6 +62,7 @@ export function stepGardenFeeding(
   return {
     food: Array.from(food.values()),
     busy,
+    eaters: Array.from(arrivals.values(), arrival => arrival.id),
     pets: next.map(pet => {
       const arrival = pet.foodId === undefined ? undefined : arrivals.get(pet.foodId)
       return arrival?.id === pet.id

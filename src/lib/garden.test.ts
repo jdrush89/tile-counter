@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { adoptGardenVisitor, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, validateGardenName, type PetGarden } from './garden.ts'
+import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenCare, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, mergeGardenAdoptions, validateGardenName, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
   const firstThree = GARDEN_ANIMALS.slice(0, 3)
@@ -51,6 +51,7 @@ test('a wild visitor stays the same for the day and can be adopted once', () => 
   assert.equal(garden.adopted[0].gender, visitor.gender)
   assert.ok(['female', 'male'].includes(visitor.gender))
   assert.equal(getGardenGrowth(garden.adopted[0], later).stage, 'Juvenile')
+  assert.deepEqual(getGardenCare(garden.adopted[0], later), { happiness: 100, hunger: 100 })
   assert.equal(adoptGardenVisitor(garden, visitor.visitDay, later), undefined)
 
   const tomorrow = getGardenVisitor(garden, midnight + GARDEN_DAY_MS)
@@ -58,6 +59,35 @@ test('a wild visitor stays the same for the day and can be adopted once', () => 
   assert.equal(adoptGardenVisitor(garden, visitor.visitDay, midnight + GARDEN_DAY_MS), undefined)
   assert.equal(adoptGardenVisitor(garden, tomorrow.visitDay, midnight + GARDEN_DAY_MS)?.adopted?.length, 2)
   assert.notEqual(tomorrow.name, visitor.name)
+})
+
+test('care drains over real days and each interaction refills only its meter on the selected pet', () => {
+  const hatchedAt = 1_000
+  const garden: PetGarden = { kind: 'pet', animalId: 0, hatchedAt, adopted: [{ animalId: 1, hatchedAt, visitDay: 3 }] }
+  const weekLater = hatchedAt + 7 * GARDEN_DAY_MS
+  assert.deepEqual(getGardenCare(garden, weekLater), { happiness: 50, hunger: 0 })
+  const rubbed = careForGardenPets(garden, ['starter'], 'lastRubbedAt', weekLater)
+  assert.equal(rubbed?.kind, 'pet')
+  assert.deepEqual(getGardenCare(rubbed, weekLater), { happiness: 100, hunger: 0 })
+  const fed = careForGardenPets(rubbed, ['3'], 'lastFedAt', weekLater)
+  assert.equal(fed?.kind, 'pet')
+  const adoptee = fed.adopted?.[0]
+  assert.ok(adoptee)
+  assert.deepEqual(getGardenCare(adoptee, weekLater), { happiness: 50, hunger: 100 })
+  assert.deepEqual(getGardenCare(fed, weekLater), { happiness: 100, hunger: 0 })
+  assert.deepEqual(getGardenCare(fed, weekLater + 15 * GARDEN_DAY_MS), { happiness: 0, hunger: 0 })
+})
+
+test('merging the same Garden preserves each newest care timestamp independently', () => {
+  const local: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 1_000, lastRubbedAt: 3_000, lastFedAt: 2_000,
+    adopted: [{ visitDay: 3, animalId: 1, hatchedAt: 900, lastFedAt: 3_000 }] }
+  const remote: PetGarden = { ...local, lastRubbedAt: 2_000, lastFedAt: 4_000,
+    adopted: [{ visitDay: 3, animalId: 1, hatchedAt: 800, lastRubbedAt: 4_000 }] }
+  const merged = mergeGardenAdoptions(local, remote)
+  assert.equal(merged.lastRubbedAt, 3_000)
+  assert.equal(merged.lastFedAt, 4_000)
+  assert.equal(merged.adopted?.[0].lastRubbedAt, 4_000)
+  assert.equal(merged.adopted?.[0].lastFedAt, 3_000)
 })
 
 test('garden genders stay saved and legacy pets get a stable fallback', () => {

@@ -15,6 +15,38 @@
   gap: 0.5rem;
   pointer-events: none;
 }
+.garden-header-main {
+  display: flex;
+  align-items: flex-start;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0.5rem;
+}
+.garden-stats {
+  display: grid;
+  gap: 0.3rem;
+  width: min(100%, 13rem);
+  margin-inline-start: auto;
+  padding: 0.45rem 0.7rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.8rem;
+  pointer-events: auto;
+}
+.garden-stats-title, .garden-stats dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.garden-stats-title h2 { overflow-wrap: anywhere; font-size: 1rem; font-weight: 700; }
+.garden-stats-title button { flex: none; width: 1.8rem; height: 1.8rem; }
+.garden-stats dt { color: var(--muted-foreground); }
+.garden-stats label { display: grid; grid-template-columns: 4.65rem 1fr; align-items: center; }
+.garden-stats meter { width: 100%; }
 .garden-header .garden-back { pointer-events: auto; background: var(--card); color: var(--card-foreground); }
 .garden-heading {
   max-width: 100%;
@@ -226,6 +258,7 @@
   position: relative;
   aspect-ratio: 5 / 4;
 }
+.garden-scene[data-rub="false"][data-feed="false"] .garden-animal { cursor: pointer; }
 .garden-walker > .garden-animal { scale: var(--facing) 1; }
 .garden-visitor.garden-animal {
   position: absolute;
