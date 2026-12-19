@@ -30,7 +30,7 @@ export const GARDEN_BASE_AFFINITIES = [
   [32, 73, 65, 89, 46, 37, 1, 90, 1], // Anglerfish
   [84, 81, 88, 90, 60, 33, 1, 95, 1], // Shark
   [95, 90, 90, 90, 87, 72, 1, 85, 1], // Whale
-  [21, 35, 67, 87, 76, 90, 73, 24, 81], // Mouse Pat
+  [21, 35, 67, 87, 76, 90, 73, 24, 81], // Mouse
   [6, 77, 68, 51, 22, 71, 2, 5, 46], // Snail
   [9, 88, 82, 25, 19, 54, 16, 19, 23], // Germ
   [14, 33, 39, 38, 29, 82, 35, 8, 11], // Beer
@@ -39,6 +39,7 @@ export const GARDEN_BASE_AFFINITIES = [
   [15, 86, 55, 37, 48, 71, 53, 8, 24], // Dice
   [78, 71, 86, 76, 81, 95, 90, 36, 67], // Unicorn
   [57, 70, 73, 90, 54, 73, 46, 29, 68], // Anteater
+  [8, 42, 63, 64, 20, 83, 15, 2, 69], // Caterpillar
 ] as const satisfies readonly Profile[]
 
 export function assignGardenStats(animalId: number, identity: string, allowPerks = true): GardenStats {

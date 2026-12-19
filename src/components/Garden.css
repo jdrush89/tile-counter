@@ -311,20 +311,11 @@
   transform-origin: center bottom;
   animation: garden-breathe 3.8s ease-in-out infinite alternate;
 }
-.garden-walker[data-action="sleep"] .animal-sprite > svg {
-  transform-origin: center bottom;
-  transform: translateY(var(--sleep-drop, 0%)) rotate(var(--sleep-lean, 0deg));
-}
-.garden-walker[data-action="sleep"] .garden-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  scale: 1 0.24;
-}
 @keyframes garden-breathe { to { scale: 1 1.025; } }
 .garden-sleep-mark {
   position: absolute;
   left: 62%;
-  bottom: 76%;
+  bottom: 62%;
   color: #faf4ff;
   text-shadow: 0 1px 3px #312344, 0 0 3px #312344;
   font-size: clamp(0.75rem, 3cqw, 1.25rem);
