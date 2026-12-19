@@ -17,6 +17,7 @@ test('animals wait for landing, then race; the earlier arrival is the only one t
 
   const landed = stepGardenFeeding(pets, food, 400, 0.1, free, false, widths)
   assert.deepEqual(landed.food, [])
+  assert.deepEqual(landed.eaters, ['left'])
   assert.equal(landed.pets[0].action, 'eat')
   assert.notEqual(landed.pets[1].action, 'eat')
   const after = stepGardenFeeding(landed.pets, landed.food, 1_300, 0.9, free, false, widths)
@@ -45,5 +46,6 @@ test('an uneaten bag expires exactly eight seconds after the drop and ends pursu
   assert.ok(chasing.pets[0].x > left.x)
   const expired = stepGardenFeeding(chasing.pets, chasing.food, 8_000, 0.1, free, true, widths)
   assert.deepEqual(expired.food, [])
+  assert.deepEqual(expired.eaters, [])
   assert.equal(expired.pets[0].action, 'look')
 })

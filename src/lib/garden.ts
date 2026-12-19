@@ -1,5 +1,8 @@
 export type GardenGender = 'female' | 'male'
-export type GardenPet = { animalId: number; hatchedAt: number; name?: string; gender?: GardenGender }
+export type GardenPet = {
+  animalId: number; hatchedAt: number; name?: string; gender?: GardenGender
+  lastRubbedAt?: number; lastFedAt?: number
+}
 export type AdoptedPet = GardenPet & { visitDay: number }
 export type PetGarden = GardenPet & { kind: 'pet'; adopted?: AdoptedPet[] }
 
@@ -10,6 +13,34 @@ export type GardenState =
 export const HATCH_TIME_MS = 5_000
 export const GARDEN_DAY_MS = 86_400_000
 export const MAX_GARDEN_NAME_LENGTH = 30
+const CARE_DRAIN_DAYS = { lastRubbedAt: 14, lastFedAt: 7 } as const
+export type GardenCare = keyof typeof CARE_DRAIN_DAYS
+
+export function getGardenCare(pet: GardenPet, now: number) {
+  const level = (field: GardenCare) => {
+    const elapsed = Math.max(0, now - (pet[field] ?? pet.hatchedAt))
+    return Math.max(0, 100 - 100 * elapsed / (CARE_DRAIN_DAYS[field] * GARDEN_DAY_MS))
+  }
+  return { happiness: level('lastRubbedAt'), hunger: level('lastFedAt') }
+}
+
+export function careForGardenPets(garden: GardenState | undefined, ids: readonly string[], field: GardenCare, at: number) {
+  if (garden?.kind !== 'pet') return garden
+  const update = <T extends GardenPet>(pet: T): T =>
+    at > (pet[field] ?? pet.hatchedAt) ? { ...pet, [field]: at } : pet
+  const starter = ids.includes('starter') ? update(garden) : garden
+  const adopted = garden.adopted?.map(pet => ids.includes(String(pet.visitDay)) ? update(pet) : pet)
+  return adopted?.some((pet, index) => pet !== garden.adopted?.[index]) ? { ...starter, adopted } : starter
+}
+
+function mergeCare(a: GardenPet, b: GardenPet) {
+  return {
+    ...(a.lastRubbedAt !== undefined || b.lastRubbedAt !== undefined
+      ? { lastRubbedAt: Math.max(a.lastRubbedAt ?? 0, b.lastRubbedAt ?? 0) } : {}),
+    ...(a.lastFedAt !== undefined || b.lastFedAt !== undefined
+      ? { lastFedAt: Math.max(a.lastFedAt ?? 0, b.lastFedAt ?? 0) } : {}),
+  }
+}
 
 export function getGardenGender(pet: GardenPet): GardenGender {
   if (pet.gender) return pet.gender
@@ -111,7 +142,7 @@ export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: num
 
   return {
     ...garden,
-    adopted: [...getNamedGardenAdoptions(garden), visitor],
+    adopted: [...getNamedGardenAdoptions(garden), { ...visitor, lastFedAt: now, lastRubbedAt: now }],
   }
 }
 
@@ -129,6 +160,7 @@ export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGa
     const gender = sameAnimal ? pickGender(previous.gender, pet.gender) : first.gender
     adopted.set(pet.visitDay, {
       ...first,
+      ...(sameAnimal ? mergeCare(previous, pet) : {}),
       ...(name ? { name } : {}),
       ...(gender ? { gender } : {}),
     })
@@ -137,6 +169,7 @@ export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGa
   const gender = pickGender(local.gender, remote.gender)
   const garden = {
     ...local,
+    ...mergeCare(local, remote),
     ...(name ? { name } : {}),
     ...(gender ? { gender } : {}),
   }

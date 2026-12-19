@@ -3797,7 +3797,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
       <p role="status" className="p-4">Loading your garden…</p>
     ) : (
       <Garden key={garden ? `${garden.kind}-${garden.animalId}` : 'empty'} state={garden}
-        onChange={account ? accountSync.setGarden : setGuestGarden}
+        onChange={account ? accountSync.setGarden : next => setGuestGarden(previous =>
+          typeof next === 'function' ? next(previous ?? undefined) ?? null : next)}
         onClose={exitGarden}
         renderAnimal={(animalId, phase) => <RunningAnimal variant={animalId} legPhase={phase} />} />
     )
