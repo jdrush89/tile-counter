@@ -1669,10 +1669,10 @@ const ANIMAL_SPRITES = [
   RunningWalrus, SwimmingBlobfish, RunningDice, RunningUnicorn, RunningAnteater,
 ]
 
-function RunningAnimal({ variant, legPhase, seated }: AnimalSpriteProps & { variant: number }) {
+function RunningAnimal({ variant, legPhase, seated, paletteId = variant }: AnimalSpriteProps & { variant: number; paletteId?: number }) {
   const Sprite = ANIMAL_SPRITES[variant] ?? RunningDog
   return (
-    <span className={`animal-sprite animal-sprite-${variant}`}>
+    <span className={`animal-sprite animal-sprite-${paletteId}`}>
       <Sprite legPhase={legPhase} seated={seated} />
     </span>
   )
@@ -3738,7 +3738,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
         onChange={account ? accountSync.setGarden : next => setGuestGarden(previous =>
           typeof next === 'function' ? next(previous ?? undefined) ?? null : next)}
         onClose={exitGarden}
-        renderAnimal={(animalId, phase, seated) => <RunningAnimal variant={animalId} legPhase={phase} seated={seated} />} />
+        renderAnimal={(animalId, phase, seated, paletteId) => <RunningAnimal variant={animalId} legPhase={phase} seated={seated} paletteId={paletteId} />} />
     )
   }
 
