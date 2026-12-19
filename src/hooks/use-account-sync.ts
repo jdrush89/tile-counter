@@ -15,6 +15,7 @@ const gardenStats = z.record(z.enum(GARDEN_STAT_KEYS), z.object({
 })).refine((stats): stats is GardenStats => GARDEN_STAT_KEYS.every(key => stats[key] !== undefined), 'Missing animal stats')
 const gardenPet = z.object({
   animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative(),
+  paletteId: gardenAnimalId.optional(),
   name: z.string().trim().min(1).max(MAX_GARDEN_NAME_LENGTH).optional(),
   gender: z.enum(['female', 'male']).optional(),
   lastRubbedAt: z.number().int().nonnegative().optional(),
@@ -40,6 +41,13 @@ const dataSchema = z.object({
       adopted: z.array(gardenPet.extend({ visitDay: z.number().int().nonnegative() }))
         .refine(pets => new Set(pets.map(pet => pet.visitDay)).size === pets.length, 'Duplicate Garden adoption days')
         .optional(),
+      broods: z.array(z.object({
+        id: z.string().regex(/^egg:[\da-f-]{36}$/),
+        laidAt: z.number().int().nonnegative(),
+        animalId: gardenAnimalId, paletteId: gardenAnimalId, gender: z.enum(['female', 'male']),
+        stats: gardenStats, rubs: z.array(z.number().int().nonnegative()).max(288),
+        child: gardenPet.optional(),
+      })).optional(),
     }),
   ]).nullish().transform(garden => garden ?? undefined),
 }).refine(data => new Set(data.tallies.map(tally => tally.id)).size === data.tallies.length, 'Duplicate tally IDs need to be resolved before syncing').transform(data => ({

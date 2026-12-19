@@ -41,7 +41,7 @@ export const GARDEN_BASE_AFFINITIES = [
   [57, 70, 73, 90, 54, 73, 46, 29, 68], // Anteater
 ] as const satisfies readonly Profile[]
 
-export function assignGardenStats(animalId: number, identity: string): GardenStats {
+export function assignGardenStats(animalId: number, identity: string, allowPerks = true): GardenStats {
   const profile: Profile = GARDEN_BASE_AFFINITIES[animalId]
   // Keep the roll stable for legacy saves and for visitors seen on multiple devices.
   return GARDEN_STAT_KEYS.reduce((stats, key, index) => {
@@ -52,7 +52,7 @@ export function assignGardenStats(animalId: number, identity: string): GardenSta
     hash ^= hash >>> 13
     const roll = hash >>> 0
     const base = profile[index]
-    const perkBonus = roll % 5 === 0 ? 5 + ((roll >>> 8) % 16) : 0
+    const perkBonus = allowPerks && roll % 5 === 0 ? 5 + ((roll >>> 8) % 16) : 0
     stats[key] = {
       affinity: Math.min(100, base + perkBonus),
       current: Math.max(1, Math.round(base / 5)),

@@ -46,7 +46,9 @@ After your starter hatches, a wild juvenile waits outside the left gate each day
 Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
 Each animal also has a saved gender, shown beside its name when you inspect it.
 
-Garden animals alternate between strolling, looking around, sitting, running, and jumping. Sitting uses the same sprite as walking, with its body lowered and limbs tucked. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
+Garden animals alternate between strolling, looking around, sitting, running, and jumping. Sitting and sleeping both use the walking sprite, with tucked limbs and a reclined pose for sleep. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
+
+A Garden with an adult male and female has a chance to lay an egg while open. Hearts appear when it is laid. Select the egg to see its warmness and lay time. It hatches after 24 hours even if you leave the Garden. Select **Rub** and move over the egg to warm it for an hour; keeping it warm speeds up incubation by 12.5%. The hatchling takes its species and base affinities from one parent and its colors from the other, whose affinities may also boost one starting stat.
 
 The Garden follows your device's local time: dawn at 6 a.m., dusk at 5 p.m., and night from 6 p.m. to 6 a.m. Diurnal animals sleep at night and nocturnal animals sleep during the day. Sleeping animals stay in place and ignore food until they wake; rubbing one briefly wakes it.
 
