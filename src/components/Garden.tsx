@@ -12,19 +12,10 @@ import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
 
-type RenderAnimal = (animalId: number, phase: number, seated?: boolean, paletteId?: number) => ReactNode
+export type GardenRestPose = 'sit' | 'sleep'
+type RenderAnimal = (animalId: number, phase: number, pose?: GardenRestPose, paletteId?: number) => ReactNode
 const RUB_GRACE_MS = 180
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
-
-// Sprite ID order: recline angle and vertical offset to keep the pose on the grass.
-const SLEEP_POSES = [
-  [29, -22.5], [32, -21.8], [19, -6.5], [9, -2.8], [0, 2.3],
-  [20, -6.8], [-30, -11.8], [30, -26.8], [25, -10.8], [28, -17],
-  [21, -11.3], [-32, -23.8], [33, -14.8], [-30, -21.5], [23, -10.3],
-  [-32, -20.5], [24, -12.8], [8, -0.8], [8, -1.5], [7, 0],
-  [6, -1], [20, -11.5], [0, 2], [12, -5.5], [-32, -14.8],
-  [9, 5.3], [0, 0.5], [-30, -18.5], [19, -8], [19, -6.8],
-] as const
 
 function GardenEggStats({ egg, now, onClose }: { egg: GardenBrood; now: number; onClose: () => void }) {
   const laid = new Date(egg.laidAt)
@@ -126,14 +117,12 @@ function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
   const genderSymbol = gender === 'female' ? '♀' : '♂'
   const phase = action === 'walk' || action === 'run' ? Math.floor(stride * 4) / 4 : 0
   const pose = action === 'sit' || action === 'sleep' ? action : undefined
-  const sprite = useMemo(() => renderAnimal(state.animalId, phase, pose !== undefined, state.paletteId),
+  const sprite = useMemo(() => renderAnimal(state.animalId, phase, pose, state.paletteId),
     [renderAnimal, state.animalId, state.paletteId, phase, pose])
-  const [sleepLean, sleepDrop] = SLEEP_POSES[state.animalId]
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
 
   return (
     <div className="garden-walker" data-action={action} style={{
-      ...(action === 'sleep' && { '--sleep-lean': `${sleepLean}deg`, '--sleep-drop': `${sleepDrop}%` }),
       '--animal-size': `${growth.width}px`,
       '--position': x,
       '--facing': facing,

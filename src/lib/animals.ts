@@ -31,7 +31,7 @@ const FREE_ANIMALS = [
   { id: 18, name: 'Anglerfish', unlockAt: 0 },
   { id: 19, name: 'Shark', unlockAt: 0 },
   { id: 20, name: 'Whale', unlockAt: 0 },
-  { id: 21, name: 'Mouse Pat', unlockAt: 0 },
+  { id: 21, name: 'Mouse', unlockAt: 0 },
   { id: 27, name: 'Dice', unlockAt: 0 },
 ]
 
@@ -43,6 +43,7 @@ export const GARDEN_ANIMALS = [
   ...FREE_ANIMALS,
   { id: 28, name: 'Unicorn', unlockAt: 0 },
   { id: 29, name: 'Anteater', unlockAt: 0 },
+  { id: 30, name: 'Caterpillar', unlockAt: 0 },
   ...UNLOCKABLE_ANIMALS,
 ]
 export const ANIMAL_OPTIONS = [{ id: NO_ANIMAL, name: 'No animal', unlockAt: 0 }, ...GARDEN_ANIMALS]
