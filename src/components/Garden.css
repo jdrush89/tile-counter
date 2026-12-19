@@ -75,7 +75,8 @@
   inset: 0;
   overflow: hidden;
   container-type: size;
-  background: oklch(0.9 0.075 220);
+  background-color: oklch(0.9 0.075 220);
+  transition: background-color 1.5s ease;
 }
 
 .garden-landscape {
@@ -129,13 +130,21 @@
   content: '';
 }
 
-.dark .garden-scene { background: oklch(0.32 0.075 260); }
-.dark .garden-sun { fill: oklch(0.88 0.06 95); }
-.dark .garden-hedge { fill: oklch(0.40 0.07 160); }
-.dark .garden-ground { border-color: oklch(0.35 0.1 144); background: linear-gradient(oklch(0.48 0.11 144), oklch(0.33 0.085 147)); }
-.dark .garden-grass { stroke: oklch(0.59 0.12 143); }
-.dark .garden-gate { filter: brightness(0.8); }
-.dark .garden-cloud { opacity: 0.26; }
+.garden-scene[data-time="dawn"] { background-color: oklch(0.87 0.11 53); }
+.garden-scene[data-time="dusk"] { background-color: oklch(0.65 0.15 327); }
+.garden-scene[data-time="night"] { background-color: oklch(0.27 0.08 263); }
+.garden-moon, .garden-stars { opacity: 0; }
+.garden-moon { fill: #fff3cc; }
+.garden-stars { stroke: #f9f2d6; stroke-width: 3; stroke-linecap: round; }
+.garden-scene[data-time="dusk"] .garden-stars { opacity: 0.35; }
+.garden-scene[data-time="night"] :is(.garden-moon, .garden-stars) { opacity: 1; }
+.garden-scene[data-time="night"] .garden-sun { opacity: 0; }
+.garden-scene:is([data-time="dawn"], [data-time="dusk"]) .garden-sun { fill: oklch(0.92 0.16 78); transform: translateY(66px); }
+.garden-scene[data-time="night"] .garden-hedge { fill: oklch(0.40 0.07 160); }
+.garden-scene[data-time="night"] .garden-ground { border-color: oklch(0.35 0.1 144); background: linear-gradient(oklch(0.48 0.11 144), oklch(0.33 0.085 147)); }
+.garden-scene[data-time="night"] .garden-grass { stroke: oklch(0.59 0.12 143); }
+.garden-scene[data-time="night"] .garden-gate { filter: brightness(0.8); }
+.garden-scene[data-time="night"] .garden-cloud { opacity: 0.17; }
 
 .garden-choices {
   position: absolute;
@@ -278,10 +287,25 @@
 
 .garden-walker:is(:hover, :focus-within) { z-index: 1; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
-.garden-walker[data-action="sit"] .garden-animal > .animal-sprite {
-  transform: scaleY(0.78);
+.garden-resting-body {
+  animation: garden-breathe 2.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
   transform-origin: center bottom;
 }
+.garden-walker[data-action="sleep"] .garden-resting-body { animation-duration: 3.8s; }
+@keyframes garden-breathe { to { scale: 1 1.025; } }
+.garden-sleep-mark {
+  position: absolute;
+  left: 62%;
+  bottom: 76%;
+  color: #faf4ff;
+  text-shadow: 0 1px 3px #312344, 0 0 3px #312344;
+  font-size: clamp(0.75rem, 3cqw, 1.25rem);
+  font-weight: 800;
+  pointer-events: none;
+  animation: garden-float 2.6s ease-out infinite;
+}
+.garden-sleep-mark span { display: inline-block; font-size: 0.7em; translate: 0.1em -0.5em; }
 .garden-walker[data-action="eat"] .garden-animal > .animal-sprite {
   transform-origin: center bottom;
   animation: garden-nibble 180ms ease-in-out infinite alternate;
@@ -408,7 +432,9 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
   .garden-animal[data-happy="true"] > .animal-sprite,
   .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts,
   .garden-food, .garden-food-crumbs,
+  .garden-resting-body, .garden-sleep-mark,
   .garden-walker[data-action="eat"] .garden-animal > .animal-sprite { animation: none; }
+  .garden-scene { transition: none; }
   .garden-walker {
     translate: calc(-100% * var(--position)) 0;
   }
