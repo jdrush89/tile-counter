@@ -29,10 +29,10 @@ test('sleep holds position, ends conversations, and leaves food available for an
   assert.equal(awake.action, 'look')
   const bag = { id: 8, x: pet.x, height: 80, droppedAt: 0, fallMs: 200 }
   const widths = new Map([['dog', 0.1], ['cat', 0.1]])
-  const onlySleeper = stepGardenFeeding([resting], [bag], 500, 0.1, new Set(), true, widths)
+  const onlySleeper = stepGardenFeeding([resting], [bag], 500, 0.1, new Set(), true, widths, () => true)
   assert.deepEqual(onlySleeper.food, [bag])
   assert.deepEqual(onlySleeper.eaters, [])
-  const both = stepGardenFeeding([resting, awake], [bag], 500, 0.1, new Set(), true, widths)
+  const both = stepGardenFeeding([resting, awake], [bag], 500, 0.1, new Set(), true, widths, () => true)
   assert.deepEqual(both.eaters, ['cat'])
   assert.equal(setGardenSleep(resting, false).action, 'look')
   assert.equal(setGardenSleep(resting, false).x, pet.x)

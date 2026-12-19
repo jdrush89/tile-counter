@@ -4,6 +4,16 @@ import { GARDEN_ANIMALS } from './animals.ts'
 import { adoptGardenVisitor, getGardenPetStats, getGardenVisitor, hatchGardenPet, mergeGardenAdoptions, type PetGarden } from './garden.ts'
 import { assignGardenStats, GARDEN_BASE_AFFINITIES, GARDEN_STAT_KEYS } from './garden-stats.ts'
 
+test('only affinity perks can reach 100, and most species have no baseline above 90', () => {
+  const speciesMax = GARDEN_ANIMALS.map(({ id }) => Math.max(...GARDEN_BASE_AFFINITIES[id]))
+  assert.ok(speciesMax.every(max => max <= 95))
+  assert.ok(speciesMax.filter(max => max <= 90).length > speciesMax.length / 2)
+
+  const charm = Array.from({ length: 20 }, (_, i) => assignGardenStats(2, `fixture:${i}`).charm.affinity)
+  assert.ok(charm.includes(95), 'a bunny without a charm perk stays at its baseline')
+  assert.ok(charm.includes(100), 'a bunny with a charm perk can reach 100')
+})
+
 test('all species have complete, bounded scores and affinities that can only be boosted', () => {
   let boosted = 0
   for (const { id } of GARDEN_ANIMALS) {

@@ -15,6 +15,7 @@ export type GardenFood = {
 export function stepGardenFeeding(
   pets: readonly GardenActivity[], bags: readonly GardenFood[], now: number, dt: number,
   paused: ReadonlySet<string>, reduced: boolean, halfWidths: ReadonlyMap<string, number>,
+  wantsFood: (id: string) => boolean,
 ) {
   const food = new Map(bags.filter(bag => now - bag.droppedAt < GARDEN_FOOD_LIFETIME).map(bag => [bag.id, bag]))
   const busy = new Set(paused)
@@ -27,8 +28,11 @@ export function stepGardenFeeding(
       return { ...pet, elapsed: pet.elapsed + dt }
     }
     if (pet.action === 'eat') return { ...pet, action: 'look' as const, elapsed: 0, duration: 1.4 }
-    const half = halfWidths.get(pet.id)
-    if (half === undefined) return pet
+    const half = landed.length && wantsFood(pet.id) ? halfWidths.get(pet.id) : undefined
+    if (half === undefined) {
+      return pet.foodId === undefined ? pet
+        : { ...pet, action: 'look' as const, elapsed: 0, duration: 1.4, foodId: undefined }
+    }
     const span = 1 - 2 * half
     const center = half + pet.x * span
     let target: { bag: GardenFood; goal: number; distance: number; facing: -1 | 1 } | undefined
@@ -42,10 +46,7 @@ export function stepGardenFeeding(
         target = { bag, goal, distance, facing }
       }
     }
-    if (!target) {
-      return pet.foodId === undefined ? pet
-        : { ...pet, action: 'look' as const, elapsed: 0, duration: 1.4, foodId: undefined }
-    }
+    if (!target) return pet
     const { bag, goal, distance, facing } = target
     busy.add(pet.id)
     const foodId = bag.id

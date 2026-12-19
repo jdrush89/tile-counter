@@ -46,15 +46,15 @@ After your starter hatches, a wild juvenile waits outside the left gate each day
 Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
 Each animal also has a saved gender, shown beside its name when you inspect it.
 
-Garden animals alternate between strolling, looking around, sitting, running, and jumping. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
+Garden animals alternate between strolling, looking around, sitting, running, and jumping. Sitting uses the same sprite as walking, with its body lowered and limbs tucked. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
 
 The Garden follows your device's local time: dawn at 6 a.m., dusk at 5 p.m., and night from 6 p.m. to 6 a.m. Diurnal animals sleep at night and nocturnal animals sleep during the day. Sleeping animals stay in place and ignore food until they wake; rubbing one briefly wakes it.
 
-Select **Feed**, the second hotbar action, then click or tap above the grass inside the garden to drop a food bag. Animals race to the bags, but only one can eat each bag. Drop as many as you like; uneaten bags disappear eight seconds after being dropped.
+Select **Feed**, the second hotbar action, then click or tap above the grass inside the garden to drop a food bag. Only animals whose hunger meter reads below 100% will chase food, and only one can eat each bag. Drop as many as you like; uneaten bags disappear eight seconds after being dropped.
 
 Select an animal to see its name, species, sleep schedule, gender, age, happiness, and hunger in the top-right stats card. Rubbing refills happiness, and eating a bag refills the hunger meter (how well fed the animal is). From full, happiness takes 14 real days to empty and hunger takes 7, even while the Garden is closed.
 
-The card also shows power, resilience, stamina, senses, intellect, charm, and three kinds of speed: land, sea, and vertical (flying or climbing). Each ability has a current value and a permanent affinity from 1 to 100. Species determine the baseline and individual animals can get affinity boosts. Affinity is intended to affect how fast an ability improves once progression is added; for now, current values stay at their starting scores.
+The card also shows power, resilience, stamina, senses, intellect, charm, and three kinds of speed: land, sea, and vertical (flying or climbing). Each ability has a current value and a permanent affinity from 1 to 100. For most species, no base affinity exceeds 90; a few signature abilities reach 95. An individual animal can only reach 100 with an affinity perk. Existing animals keep their saved scores. Affinity is intended to affect how fast an ability improves once progression is added; for now, current values stay at their starting scores.
 
 ## Accounts and sync
 
