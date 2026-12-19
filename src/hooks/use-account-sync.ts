@@ -6,14 +6,20 @@ import { EMPTY_ACCOUNT_DATA, mergeAccountData, type AccountData, type SyncConfli
 import { supabase } from '@/lib/supabase'
 import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
 import { GARDEN_SPECIES, MAX_GARDEN_NAME_LENGTH } from '@/lib/garden'
+import { GARDEN_STAT_KEYS, type GardenStats } from '@/lib/garden-stats'
 
 const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
+const gardenStats = z.record(z.enum(GARDEN_STAT_KEYS), z.object({
+  affinity: z.number().int().min(1).max(100),
+  current: z.number().int().nonnegative(),
+})).refine((stats): stats is GardenStats => GARDEN_STAT_KEYS.every(key => stats[key] !== undefined), 'Missing animal stats')
 const gardenPet = z.object({
   animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative(),
   name: z.string().trim().min(1).max(MAX_GARDEN_NAME_LENGTH).optional(),
   gender: z.enum(['female', 'male']).optional(),
   lastRubbedAt: z.number().int().nonnegative().optional(),
   lastFedAt: z.number().int().nonnegative().optional(),
+  stats: gardenStats.optional(),
 })
 const dataSchema = z.object({
   tallies: z.array(z.object({
