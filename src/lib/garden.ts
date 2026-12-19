@@ -35,7 +35,7 @@ export function getGardenCare(pet: GardenPet, now: number) {
     const elapsed = Math.max(0, now - (pet[field] ?? pet.hatchedAt))
     return Math.max(0, 100 - 100 * elapsed / (CARE_DRAIN_DAYS[field] * GARDEN_DAY_MS))
   }
-  return { happiness: level('lastRubbedAt'), hunger: level('lastFedAt') }
+  return { happiness: level('lastRubbedAt'), hunger: Math.round(level('lastFedAt')) }
 }
 
 export function careForGardenPets(garden: GardenState | undefined, ids: readonly string[], field: GardenCare, at: number) {

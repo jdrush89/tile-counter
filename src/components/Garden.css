@@ -300,11 +300,10 @@
 .garden-walker:is(:hover, :focus-within) { z-index: 1; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
 .garden-resting-body {
-  animation: garden-breathe 2.4s ease-in-out infinite alternate;
+  animation: garden-breathe 3.8s ease-in-out infinite alternate;
   transform-box: fill-box;
   transform-origin: center bottom;
 }
-.garden-walker[data-action="sleep"] .garden-resting-body { animation-duration: 3.8s; }
 @keyframes garden-breathe { to { scale: 1 1.025; } }
 .garden-sleep-mark {
   position: absolute;

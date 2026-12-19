@@ -13,7 +13,7 @@ import { GardenEgg } from './GardenEgg'
 import { GardenRestingAnimal } from './GardenRestingAnimal'
 import './Garden.css'
 
-type RenderAnimal = (animalId: number, phase: number) => ReactNode
+type RenderAnimal = (animalId: number, phase: number, seated?: boolean) => ReactNode
 const RUB_GRACE_MS = 180
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
 
@@ -45,7 +45,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
         <div><dt>Age</dt><dd>{age === 0 ? 'Under an hour' : `${age} ${ageUnit}${age === 1 ? '' : 's'}`}</dd></div>
       </dl>
       <label>Happiness <meter min={0} max={100} value={happiness} /></label>
-      <label>Hunger <meter min={0} max={100} value={hunger} aria-valuetext={`${Math.round(hunger)}% fed`} /></label>
+      <label>Hunger <meter min={0} max={100} value={hunger} aria-valuetext={`${hunger}% fed`} /></label>
       <div className="garden-stat-scroll" role="region" aria-label="Abilities" tabIndex={0}>
         <table className="garden-stat-table" aria-label="Ability scores">
           <thead>
@@ -103,9 +103,9 @@ function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
   const genderSymbol = gender === 'female' ? '♀' : '♂'
   const phase = action === 'walk' || action === 'run' ? Math.floor(stride * 4) / 4 : 0
   const pose = action === 'sit' || action === 'sleep' ? action : undefined
-  const sprite = useMemo(() => pose
-    ? <GardenRestingAnimal animalId={state.animalId} sleeping={pose === 'sleep'} />
-    : renderAnimal(state.animalId, phase), [renderAnimal, state.animalId, phase, pose])
+  const sprite = useMemo(() => pose === 'sleep'
+    ? <GardenRestingAnimal animalId={state.animalId} />
+    : renderAnimal(state.animalId, phase, pose === 'sit'), [renderAnimal, state.animalId, phase, pose])
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
 
   return (
@@ -176,6 +176,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
 
   useEffect(() => {
     const saved = new Map(previous.current.map(pet => [pet.id, pet]))
+    const roster = new Map(pets.map(({ id, pet }) => [id, pet]))
     const sleeping = new Set(pets.filter(({ id, pet }) => id !== holding && id !== happy && isGardenBedtime(pet.animalId, time)).map(({ id }) => id))
     previous.current = pets.map(({ id }, index) =>
       setGardenSleep(saved.get(id) ?? startGardenActivity(id, index, id === entering), sleeping.has(id)))
@@ -202,7 +203,10 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
         })
       }
       const at = Date.now()
-      const fed = stepGardenFeeding(previous.current, foodRef.current, at, dt, paused, reduced.matches, halfWidths)
+      const fed = stepGardenFeeding(previous.current, foodRef.current, at, dt, paused, reduced.matches, halfWidths, id => {
+        const pet = roster.get(id)
+        return pet !== undefined && getGardenCare(pet, at).hunger < 100
+      })
       if (fed.eaters.length) onEat(fed.eaters, 'lastFedAt', at)
       if (fed.food.length !== foodRef.current.length) {
         foodRef.current = fed.food

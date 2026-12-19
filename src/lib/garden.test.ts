@@ -78,6 +78,14 @@ test('care drains over real days and each interaction refills only its meter on 
   assert.deepEqual(getGardenCare(fed, weekLater + 15 * GARDEN_DAY_MS), { happiness: 0, hunger: 0 })
 })
 
+test('hunger stays full until the first whole-percent drop is visible', () => {
+  const lastFedAt = GARDEN_DAY_MS
+  const pet = { animalId: 0, hatchedAt: 0, lastFedAt }
+  const halfPercent = 7 * GARDEN_DAY_MS / 200
+  assert.equal(getGardenCare(pet, lastFedAt + halfPercent).hunger, 100)
+  assert.equal(getGardenCare(pet, lastFedAt + halfPercent + 1).hunger, 99)
+})
+
 test('merging the same Garden preserves each newest care timestamp independently', () => {
   const local: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 1_000, lastRubbedAt: 3_000, lastFedAt: 2_000,
     adopted: [{ visitDay: 3, animalId: 1, hatchedAt: 900, lastFedAt: 3_000 }] }
