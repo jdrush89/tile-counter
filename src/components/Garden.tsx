@@ -322,7 +322,8 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   const selectedEgg = incubating.find(egg => egg.id === inspectedPet)
   const happyAnimal = pets.find(({ id }) => id === happyPet)?.pet
   const happyName = happyAnimal?.name ?? GARDEN_ANIMALS.find(animal => animal.id === happyAnimal?.animalId)?.name
-  const selectedPet = inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
+  const selectedPet = tool ? undefined
+    : inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
   const time = getGardenTime(now)
 
   useEffect(() => {
@@ -407,7 +408,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, activeUntil: 0, bounds: target.getBoundingClientRect(), petId, eggId }
     setHoldingPet(petId)
-    if (petId || eggId) setInspectedPet(petId ?? eggId)
+    if (eggId) setInspectedPet(eggId)
   }
 
   function moveRub(event: PointerEvent<HTMLElement>) {
@@ -441,6 +442,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
 
   function selectTool(next: 'rub' | 'feed') {
     setTool(tool === next ? undefined : next)
+    if (!selectedEgg) setInspectedPet(undefined)
     gesture.current = null
     setHoldingPet(undefined)
     setWarm(false)
@@ -487,6 +489,10 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     onPointerCancel: endRub, onLostPointerCapture: endRub,
   }
 
+  function inspectTarget(id: string | undefined) {
+    if (!tool || incubating.some(egg => egg.id === id)) setInspectedPet(id)
+  }
+
   return (
     <main className="garden-page" aria-label="Garden">
         <header className="garden-header">
@@ -520,15 +526,14 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
 
         <div className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode}
           onClick={event => {
-            const target = event.target instanceof Element && event.target.closest<HTMLElement>('[data-name-target]')
-            if (target) setInspectedPet(target.dataset.nameTarget)
-            else if (!feedMode && !rubMode) setInspectedPet(undefined)
+            const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-name-target]') : null
+            inspectTarget(target?.dataset.nameTarget)
           }}
           onKeyDown={event => {
             if (event.key !== 'Enter' && event.key !== ' ') return
             if (!(event.target instanceof HTMLElement) || !event.target.dataset.nameTarget) return
             event.preventDefault()
-            setInspectedPet(event.target.dataset.nameTarget)
+            inspectTarget(event.target.dataset.nameTarget)
           }}>
           <GardenLandscape />
           {visitor && (
