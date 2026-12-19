@@ -3,10 +3,11 @@ import { ArrowLeft, HandPalm, Heart, Plant, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, MAX_GARDEN_NAME_LENGTH, validateGardenName, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
+import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, hatchGardenPet, HATCH_TIME_MS, MAX_GARDEN_NAME_LENGTH, validateGardenName, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
 import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
-import { getGardenTime, isGardenBedtime, setGardenSleep } from '@/lib/garden-clock'
+import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
+import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import { GardenRestingAnimal } from './GardenRestingAnimal'
@@ -16,8 +17,13 @@ type RenderAnimal = (animalId: number, phase: number) => ReactNode
 const RUB_GRACE_MS = 180
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
 
-function GardenStats({ pet, now, visitor, onClose }: {
-  pet: GardenPet; now: number; visitor: boolean; onClose: () => void
+const STAT_LABELS = {
+  power: 'Power', resilience: 'Resilience', stamina: 'Stamina', senses: 'Senses',
+  intellect: 'Intellect', charm: 'Charm', landSpeed: 'Land speed', seaSpeed: 'Sea speed', verticalSpeed: 'Vertical speed',
+}
+
+function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
+  pet: GardenPet & { visitDay?: number }; now: number; visitor: boolean; starterHatchedAt: number; onClose: () => void
 }) {
   const species = GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name
   const days = Math.max(0, now - pet.hatchedAt) / GARDEN_DAY_MS
@@ -25,6 +31,7 @@ function GardenStats({ pet, now, visitor, onClose }: {
   const ageUnit = days >= 1 ? 'day' : 'hour'
   const gender = getGardenGender(pet)
   const { happiness, hunger } = visitor ? { happiness: 100, hunger: 100 } : getGardenCare(pet, now)
+  const stats = getGardenPetStats(pet, starterHatchedAt)
   return (
     <aside className="garden-stats" aria-label="Animal stats">
       <div className="garden-stats-title">
@@ -32,11 +39,27 @@ function GardenStats({ pet, now, visitor, onClose }: {
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close animal stats"><X /></Button>
       </div>
       <dl>
+        <div><dt>Type</dt><dd>{species}</dd></div>
+        <div><dt>Sleep schedule</dt><dd>{isGardenNocturnal(pet.animalId) ? 'Nocturnal' : 'Diurnal'}</dd></div>
         <div><dt>Gender</dt><dd>{gender === 'female' ? '♀ Female' : '♂ Male'}</dd></div>
         <div><dt>Age</dt><dd>{age === 0 ? 'Under an hour' : `${age} ${ageUnit}${age === 1 ? '' : 's'}`}</dd></div>
       </dl>
       <label>Happiness <meter min={0} max={100} value={happiness} /></label>
       <label>Hunger <meter min={0} max={100} value={hunger} aria-valuetext={`${Math.round(hunger)}% fed`} /></label>
+      <div className="garden-stat-scroll" role="region" aria-label="Abilities" tabIndex={0}>
+        <table className="garden-stat-table" aria-label="Ability scores">
+          <thead>
+            <tr><th scope="col">Stat</th><th scope="col">Current</th><th scope="col">Affinity</th></tr>
+          </thead>
+          <tbody>
+            {GARDEN_STAT_KEYS.map(key => <tr key={key}>
+              <th scope="row">{STAT_LABELS[key]}</th>
+              <td>{stats[key].current}</td>
+              <td>{stats[key].affinity}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </div>
     </aside>
   )
 }
@@ -66,10 +89,9 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, index, now, happy, inspected, renderAnimal }: {
+function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
   state: GardenPet
   motion: GardenActivity
-  index: number
   now: number
   happy: boolean
   inspected: boolean
@@ -87,41 +109,31 @@ function GardenAnimal({ state, motion, index, now, happy, inspected, renderAnima
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
 
   return (
-    <>
-      {index === 0 && (
-        <div className="garden-stage-info">
-          <strong>{state.name ? `${state.name} · ` : ''}{growth.stage} {name}</strong>
-          {growth.nextStageAt !== undefined && (
-            <span>{growth.stage === 'Baby' ? 'Juvenile' : 'Adult'} on {new Date(growth.nextStageAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
-          )}
+    <div className="garden-walker" data-action={action} style={{
+      '--animal-size': `${growth.width}px`,
+      '--position': x,
+      '--facing': facing,
+      '--jump': getGardenJump(motion),
+      '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
+    } as CSSProperties}>
+      <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="button"
+        tabIndex={0} data-name-target={id} data-inspected={inspected}
+        aria-pressed={inspected}
+        aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}`}>
+        {sprite}
+        {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
+      </div>
+      {state.name && (
+        <span className="garden-name">{state.name} <span className="garden-gender" aria-label={gender}>{genderSymbol}</span></span>
+      )}
+      {isGardenSpeaking(motion) && <span className="garden-speech">{getGardenNoise(state.animalId)}</span>}
+      {action === 'sleep' && <span className="garden-sleep-mark" aria-hidden="true">Z<span>z</span></span>}
+      {happy && (
+        <div className="garden-hearts" aria-hidden="true">
+          <Heart weight="fill" /><Heart weight="fill" /><Heart weight="fill" />
         </div>
       )}
-      <div className="garden-walker" data-action={action} style={{
-        '--animal-size': `${growth.width}px`,
-        '--position': x,
-        '--facing': facing,
-        '--jump': getGardenJump(motion),
-        '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
-      } as CSSProperties}>
-        <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="button"
-          tabIndex={0} data-name-target={id} data-inspected={inspected}
-          aria-pressed={inspected}
-          aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}`}>
-          {sprite}
-          {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
-        </div>
-        {state.name && (
-          <span className="garden-name">{state.name} <span className="garden-gender" aria-label={gender}>{genderSymbol}</span></span>
-        )}
-        {isGardenSpeaking(motion) && <span className="garden-speech">{getGardenNoise(state.animalId)}</span>}
-        {action === 'sleep' && <span className="garden-sleep-mark" aria-hidden="true">Z<span>z</span></span>}
-        {happy && (
-          <div className="garden-hearts" aria-hidden="true">
-            <Heart weight="fill" /><Heart weight="fill" /><Heart weight="fill" />
-          </div>
-        )}
-      </div>
-    </>
+    </div>
   )
 }
 
@@ -214,7 +226,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
       {motion.map((activity, index) => {
         const resident = pets[index]
         if (resident?.id !== activity.id) return null
-        return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} index={index} now={now}
+        return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
           happy={happy === activity.id} inspected={inspected === activity.id} renderAnimal={renderAnimal} />
       })}
     </div>
@@ -311,10 +323,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
         setProgress(total.current)
         if (total.current >= HATCH_TIME_MS) {
           done.current = true
-          latestChange.current({
-            kind: 'pet', animalId, hatchedAt: Date.now(),
-            gender: Math.random() < 0.5 ? 'female' : 'male',
-          })
+          latestChange.current(hatchGardenPet(animalId, Date.now(), Math.random() < 0.5 ? 'female' : 'male'))
         }
       }
       setWarm(kind === 'egg' && active)
@@ -432,7 +441,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
               )}
             </div>
           </div>
-          {selectedPet && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'}
+          {selectedPet && state?.kind === 'pet' && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 

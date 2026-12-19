@@ -8,8 +8,12 @@ export function getGardenTime(at: number) {
   return hour === 6 ? 'dawn' : hour === 17 ? 'dusk' : hour > 6 && hour < 17 ? 'day' : 'night'
 }
 
+export function isGardenNocturnal(animalId: number) {
+  return NOCTURNAL.has(animalId)
+}
+
 export function isGardenBedtime(animalId: number, time: ReturnType<typeof getGardenTime>) {
-  return NOCTURNAL.has(animalId) ? time !== 'night' : time === 'night'
+  return isGardenNocturnal(animalId) ? time !== 'night' : time === 'night'
 }
 
 export function setGardenSleep(pet: GardenActivity, sleeping: boolean): GardenActivity {

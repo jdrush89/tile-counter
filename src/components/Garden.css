@@ -26,7 +26,7 @@
 .garden-stats {
   display: grid;
   gap: 0.3rem;
-  width: min(100%, 13rem);
+  width: min(100%, 16rem);
   margin-inline-start: auto;
   padding: 0.45rem 0.7rem 0.6rem;
   border: 1px solid var(--border);
@@ -47,6 +47,27 @@
 .garden-stats dt { color: var(--muted-foreground); }
 .garden-stats label { display: grid; grid-template-columns: 4.65rem 1fr; align-items: center; }
 .garden-stats meter { width: 100%; }
+.garden-stat-scroll {
+  max-height: min(34dvh, 17rem);
+  margin-top: 0.25rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.garden-stat-table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+.garden-stat-table thead {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+.garden-stat-table :is(th, td) { padding: 0.15rem 0.3rem; text-align: end; }
+.garden-stat-table th:first-child { padding-inline-start: 0; text-align: start; }
+.garden-stat-table tbody th { font-weight: 500; }
+.garden-stat-table tbody tr { border-top: 1px solid var(--border); }
 .garden-header .garden-back { pointer-events: auto; background: var(--card); color: var(--card-foreground); }
 .garden-heading {
   max-width: 100%;
@@ -193,7 +214,7 @@
   gap: 0.35rem;
 }
 
-.garden-egg-area p, .garden-stage-info {
+.garden-egg-area p {
   padding: 0.2rem 0.65rem;
   border-radius: 0.6rem;
   background: var(--card);
@@ -245,15 +266,6 @@
   animation: garden-food-drop ease-in forwards;
 }
 @keyframes garden-food-drop { from { transform: translateY(calc(-1 * var(--drop-height))); } }
-.garden-stage-info {
-  position: absolute;
-  top: 38%;
-  left: var(--garden-walk-edge);
-  display: grid;
-  gap: 0.15rem;
-  pointer-events: none;
-}
-.garden-stage-info span { font-size: 0.72rem; color: var(--muted-foreground); }
 
 .garden-walker {
   position: absolute;
