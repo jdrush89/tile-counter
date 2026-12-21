@@ -1,13 +1,22 @@
 .fight {
   display: grid;
-  gap: 0.6rem;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
 }
+.fight-stage {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-height: 0;
+  overflow: hidden;
+  background: #120c30;
+}
+/* The ring keeps its shape and the stage fills any room left over around it. */
 .fight-arena {
   position: relative;
   container-type: inline-size;
-  overflow: hidden;
-  border-radius: 0.7rem;
-  background: #120c30;
+  width: min(100cqw, calc(100cqh * 100 / var(--height, 78)));
+  aspect-ratio: 100 / var(--height, 78);
   user-select: none;
 }
 .fight-scene,
@@ -24,7 +33,7 @@
 .fight-layer[data-layer="ring"] { z-index: 2; }
 .fight-layer[data-layer="ropes"] { z-index: 3; }
 .fight-layer[data-layer="front"] { z-index: 150; }
-.fight-effects { z-index: 300; overflow: hidden; }
+.fight-effects { z-index: 300; }
 
 .fight-fighter {
   position: absolute;
@@ -167,45 +176,3 @@
 }
 .fight-banner[data-kind="ready"] { font-size: 6.5cqw; -webkit-text-stroke-width: 0.8cqw; }
 .fight-banner[data-kind="win"] { font-size: 6.5cqw; -webkit-text-stroke-width: 0.8cqw; }
-
-.fight-roster {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8rem;
-}
-.fight-roster li {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--secondary);
-}
-.fight-roster i {
-  flex: none;
-  width: 0.8rem;
-  height: 0.8rem;
-  border-radius: 50%;
-  background: var(--glove);
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #0003;
-}
-.fight-roster span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fight-roster em {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-style: normal;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #b3261e;
-}
-.fight-roster li[data-out] { opacity: 0.62; }

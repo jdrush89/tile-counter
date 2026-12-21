@@ -97,6 +97,14 @@ export function standings(result: Competition) {
     .sort((a, b) => b.score - a.score || a.index - b.index)
 }
 
+// Each entrant's final place (1 is the winner), and the seed that lets everything that stages the contest agree on how it plays out.
+export function contestPlaces(result: Competition) {
+  const ranked = standings(result)
+  return result.field.map((_, index) => ranked.findIndex(entry => entry.index === index) + 1)
+}
+
+export const contestSeed = (result: Competition) => `${result.date}:${result.pet}:${result.at}`
+
 export function prize(result: Competition) {
   const place = standings(result).findIndex(entry => entry.index === 0)
   return { place: place + 1, coins: [50, 30, 20, 10][place] + result.tier * 5 }

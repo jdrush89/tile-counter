@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from './account-data.ts'
 import { getGardenPetStats, type PetGarden } from './garden.ts'
 import {
-  abilities, countingCoins, enterCompetition, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
+  abilities, contestPlaces, contestSeed, countingCoins, enterCompetition, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
   petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
 } from './garden-game.ts'
 import { getHistoryDateKey } from './history.ts'
@@ -97,6 +97,16 @@ test('a saved entry locks all animals, awards only one prize on merge, and train
   assert.equal(tomorrow.tier, 0)
   assert.notEqual(tomorrow.sport, winner.sport)
   assert.deepEqual(Object.keys(tomorrow.xp), SPORT_STATS[tomorrow.sport])
+})
+
+test('contest places follow the standings and the seed names the saved entry', () => {
+  const empty = gardenProgress([])
+  const entry = enterCompetition(garden, 'starter', empty, noon)!
+  const places = contestPlaces(entry)
+  assert.equal(places.length, entry.field.length)
+  assert.deepEqual([...places].sort(), [1, 2, 3, 4])
+  assert.equal(places[0], prize(entry).place)
+  assert.equal(contestSeed(entry), `${entry.date}:${entry.pet}:${entry.at}`)
 })
 
 test('higher affinity earns more XP at the same placement; tiers increase difficulty and stop at Diamond', () => {

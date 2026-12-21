@@ -8,7 +8,8 @@ import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, s
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
-import { abilities, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
+import { abilities, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
+import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
@@ -369,6 +370,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const latestChange = useRef(onChange)
   const latestState = useRef(state)
   const backButton = useRef<HTMLButtonElement>(null)
+  const competeButton = useRef<HTMLButtonElement>(null)
+  const [watching, setWatching] = useState<Competition>()
   const rubButton = useRef<HTMLButtonElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   useEffect(() => { latestChange.current = onChange }, [onChange])
@@ -625,6 +628,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           </Button>
           <GardenMenu garden={state?.kind === 'pet' ? state : undefined} now={now} debug={debug}
             progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
+            competeRef={competeButton} onWatch={setWatching}
             onOpen={() => { setTool(undefined); setHint(''); setInspectedPet(undefined); setNow(Date.now()) }} />
           {(unnamed || visitor) && <div className="garden-prompts">
             {unnamed && (
@@ -808,6 +812,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>
           <span className="sr-only" role="status">{happyName ? `${happyName} is happy!` : ''}</span>
         </footer>
+        {watching && <CompetitionView key={watching.at} result={watching} renderAnimal={renderAnimal} returnFocus={competeButton}
+          onDone={() => { setWatching(undefined); setNow(Date.now()) }} />}
     </main>
   )
 }

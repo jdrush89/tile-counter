@@ -1,16 +1,16 @@
-import { memo, useMemo, type CSSProperties } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import {
-  ARENA, BELL_MS, createFight, FIGHT_STEP_MS, hurtPose, isFightMove, movePose, project,
-  type Fight, type FighterFrame, type FightMove, type RingSide,
+  ARENA, BELL_MS, cameraFor, DEFAULT_CAMERA, FIGHT_STEP_MS, hurtPose, isFightMove, movePose, project,
+  type Camera, type Fight, type FighterFrame, type FightMove, type RingSide,
 } from '@/lib/garden-fight'
-import { standings, type Competition } from '@/lib/garden-game'
+import type { Competition } from '@/lib/garden-game'
 import type { GardenRestPose, RenderAnimal } from './Garden'
+import { CONTESTANT_COLORS as GLOVES, dp, lerp, pulse, STAR, useSize, vars } from './contest-shared'
 import './GardenFight.css'
 
 type Point = readonly [number, number]
 type Edge = { side: RingSide; from: Point; to: Point; push: Point }
 
-const GLOVES = ['#f4b41a', '#e0413f', '#3f72e0', '#35a862'] as const
 const EDGES = ['#8f5d00', '#7d1b20', '#1b3a85', '#18613a'] as const
 const WORDS: Record<FightMove, string> = { jab: 'POW!', slam: 'BAM!', haymaker: 'WHAM!' }
 const ROPES = [
@@ -19,6 +19,8 @@ const ROPES = [
   { height: 0.76, color: '#4f82ee' },
 ] as const
 const RING_UNIT = 27
+// Tall screens leave room above the arena, so more tiers of seats rise behind the crowd and fade into the dark.
+const UPPER_STANDS = [-56, -43, -30, -17, -4]
 const POST_HEIGHT = 0.86
 const BURST_MS = 460
 const KNOCKOUT_BURST_MS = 760
@@ -28,16 +30,7 @@ const BACK_EDGES: Edge[] = [
   { side: 'right', from: [1, -1], to: [1, 1], push: [1, 0] },
 ]
 const FRONT_EDGES: Edge[] = [{ side: 'front', from: [-1, 1], to: [1, 1], push: [0, 1] }]
-const STAR = Array.from({ length: 20 }, (_, i) => {
-  const radius = i % 2 ? 30 : i % 4 ? 48 : 42
-  const angle = i * Math.PI / 10
-  return `${Math.round(Math.cos(angle) * radius * 10) / 10},${Math.round(Math.sin(angle) * radius * 10) / 10}`
-}).join(' ')
 
-const dp = (value: number) => Math.round(value * 100) / 100
-const lerp = (a: number, b: number, mix: number) => a + (b - a) * mix
-const vars = (style: Record<string, string | number>) => style as CSSProperties
-const pulse = (age: number, length: number) => age >= 0 && age < length ? Math.sin(Math.PI * age / length) : 0
 const points = (list: readonly { x: number; y: number }[]) => list.map(point => `${dp(point.x)},${dp(point.y)}`).join(' ')
 
 function sample(fight: Fight, elapsed: number): FighterFrame[] {
@@ -72,11 +65,8 @@ const Sprite = memo(function Sprite({ render, animalId, phase, pose, paletteId }
   return <>{render(animalId, phase, pose, paletteId)}</>
 })
 
-const [BACK_LEFT, BACK_RIGHT, FRONT_RIGHT, FRONT_LEFT] = [project(-1, -1), project(1, -1), project(1, 1), project(-1, 1)]
-const SKIRT = 3.5 * FRONT_RIGHT.scale
-
-function Post({ x, z, pad }: { x: -1 | 1; z: -1 | 1; pad: string }) {
-  const { x: left, y, scale } = project(x, z)
+function Post({ x, z, pad, camera }: { x: -1 | 1; z: -1 | 1; pad: string; camera: Camera }) {
+  const { x: left, y, scale } = project(x, z, 0, camera)
   const height = POST_HEIGHT * RING_UNIT * scale
   const width = 2.3 * scale
   return <g strokeWidth={dp(0.3 * scale)} stroke="#2b3050">
@@ -86,81 +76,100 @@ function Post({ x, z, pad }: { x: -1 | 1; z: -1 | 1; pad: string }) {
   </g>
 }
 
-const ring = (radius: number, steps: number) => points(Array.from({ length: steps }, (_, i) => {
+const ring = (radius: number, steps: number, camera: Camera) => points(Array.from({ length: steps }, (_, i) => {
   const angle = 2 * Math.PI * i / steps
-  return project(radius * Math.cos(angle), radius * Math.sin(angle))
+  return project(radius * Math.cos(angle), radius * Math.sin(angle), 0, camera)
 }))
 
-const BACKDROP = <>
-  <defs>
-    <linearGradient id="fight-wall" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="#120c30" /><stop offset="1" stopColor="#3b2b69" />
-    </linearGradient>
-    <linearGradient id="fight-floor" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="#3a477c" /><stop offset="1" stopColor="#1b2247" />
-    </linearGradient>
-    <radialGradient id="fight-glow" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stopColor="#fff2b0" stopOpacity=".42" /><stop offset="1" stopColor="#fff2b0" stopOpacity="0" />
-    </radialGradient>
-    <pattern id="fight-crowd-far" width="5.4" height="4.6" patternUnits="userSpaceOnUse">
-      <circle cx="1.5" cy="1.7" r="1.15" fill="#8b72c9" /><path d="M0 4.6Q1.5 2.3 3 4.6Z" fill="#8b72c9" />
-      <circle cx="4.1" cy="2.1" r="1.1" fill="#d0809f" /><path d="M2.7 4.6Q4.1 2.6 5.4 4.6Z" fill="#d0809f" />
-    </pattern>
-    <pattern id="fight-crowd-mid" width="7" height="5.6" patternUnits="userSpaceOnUse">
-      <circle cx="1.9" cy="2" r="1.5" fill="#6a56ac" /><path d="M0 5.6Q1.9 2.7 3.8 5.6Z" fill="#6a56ac" />
-      <circle cx="5.3" cy="2.5" r="1.4" fill="#e1a85f" /><path d="M3.5 5.6Q5.3 3.2 7 5.6Z" fill="#e1a85f" />
-    </pattern>
-    <pattern id="fight-crowd-near" width="8.8" height="6.6" patternUnits="userSpaceOnUse">
-      <circle cx="2.4" cy="2.5" r="1.9" fill="#4a3d86" /><path d="M0 6.6Q2.4 3.3 4.8 6.6Z" fill="#4a3d86" />
-      <circle cx="6.6" cy="3" r="1.8" fill="#59a0c6" /><path d="M4.4 6.6Q6.6 3.8 8.8 6.6Z" fill="#59a0c6" />
-    </pattern>
-  </defs>
-  <rect width="100" height="30" fill="url(#fight-wall)" />
-  <path d="M22 0h8l16 30H12ZM70 0h8l10 30H60Z" fill="#fff" opacity=".05" />
-</>
+// The wall and crowd reach well past the arena so a screen of any shape is filled.
+const Wall = memo(function Wall() {
+  return <>
+    <defs>
+      <linearGradient id="fight-wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="30">
+        <stop offset="0" stopColor="#120c30" /><stop offset="1" stopColor="#3b2b69" />
+      </linearGradient>
+      <radialGradient id="fight-glow" cx=".5" cy=".5" r=".5">
+        <stop offset="0" stopColor="#fff2b0" stopOpacity=".42" /><stop offset="1" stopColor="#fff2b0" stopOpacity="0" />
+      </radialGradient>
+      <pattern id="fight-crowd-far" width="5.4" height="4.6" patternUnits="userSpaceOnUse">
+        <circle cx="1.5" cy="1.7" r="1.15" fill="#8b72c9" /><path d="M0 4.6Q1.5 2.3 3 4.6Z" fill="#8b72c9" />
+        <circle cx="4.1" cy="2.1" r="1.1" fill="#d0809f" /><path d="M2.7 4.6Q4.1 2.6 5.4 4.6Z" fill="#d0809f" />
+      </pattern>
+      <pattern id="fight-crowd-mid" width="7" height="5.6" patternUnits="userSpaceOnUse">
+        <circle cx="1.9" cy="2" r="1.5" fill="#6a56ac" /><path d="M0 5.6Q1.9 2.7 3.8 5.6Z" fill="#6a56ac" />
+        <circle cx="5.3" cy="2.5" r="1.4" fill="#e1a85f" /><path d="M3.5 5.6Q5.3 3.2 7 5.6Z" fill="#e1a85f" />
+      </pattern>
+      <pattern id="fight-crowd-near" width="8.8" height="6.6" patternUnits="userSpaceOnUse">
+        <circle cx="2.4" cy="2.5" r="1.9" fill="#4a3d86" /><path d="M0 6.6Q2.4 3.3 4.8 6.6Z" fill="#4a3d86" />
+        <circle cx="6.6" cy="3" r="1.8" fill="#59a0c6" /><path d="M4.4 6.6Q6.6 3.8 8.8 6.6Z" fill="#59a0c6" />
+      </pattern>
+    </defs>
+    <rect x="-400" y="-400" width="900" height="430" fill="url(#fight-wall)" />
+    <path d="M22 0h8l16 30H12ZM70 0h8l10 30H60Z" fill="#fff" opacity=".05" />
+  </>
+})
 
-const FLOOR = <>
-  <rect y="27.4" width="100" height="51" fill="url(#fight-floor)" />
-  <rect y="27.4" width="100" height="1.1" fill="#0e0a24" />
-  <path d="M0 33H100M0 39.5H100M0 48H100M0 60H100M0 76H100" stroke="#fff" strokeOpacity=".06" fill="none" strokeWidth=".35" />
-  <ellipse cx="50" cy="52" rx="52" ry="26" fill="url(#fight-glow)" />
-</>
+const Floor = memo(function Floor({ camera }: { camera: Camera }) {
+  const { height, back, front } = camera
+  const lines = [-0.9, -0.4, 0.2, 0.9, 1.7, 2.8].map(z => `M-400 ${dp(back + (front - back) * (z + 1) / 2)}H500`).join('')
+  return <>
+    <defs>
+      <linearGradient id="fight-floor" gradientUnits="userSpaceOnUse" x1="0" y1="27.4" x2="0" y2={height}>
+        <stop offset="0" stopColor="#3a477c" /><stop offset="1" stopColor="#1b2247" />
+      </linearGradient>
+    </defs>
+    <g>
+      <rect x="31" y="2" width="38" height="7.4" rx="1.4" fill="#17102f" stroke="#e1b04a" strokeWidth=".5" />
+      <text x="50" y="7.4" textAnchor="middle" fontSize="4.2" fontWeight="800" letterSpacing=".4" fill="#ffd05a">FIGHT NIGHT</text>
+    </g>
+    <rect x="-400" y="27.4" width="900" height="500" fill="url(#fight-floor)" />
+    <rect x="-400" y="27.4" width="900" height="1.1" fill="#0e0a24" />
+    <path d={lines} stroke="#fff" strokeOpacity=".06" fill="none" strokeWidth=".35" />
+    <ellipse cx="50" cy={dp((back + front) / 2 + 4)} rx="52" ry={dp((front - back) / 1.4)} fill="url(#fight-glow)" />
+  </>
+})
 
-const RING_BASE = <>
-  <defs>
-    <linearGradient id="fight-canvas" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="#8b97c4" /><stop offset="1" stopColor="#5e6ca3" />
-    </linearGradient>
-    <linearGradient id="fight-skirt" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor="#b53a54" /><stop offset="1" stopColor="#6e1f36" />
-    </linearGradient>
-  </defs>
-  <polygon points={points([FRONT_LEFT, FRONT_RIGHT, { x: FRONT_RIGHT.x, y: FRONT_RIGHT.y + SKIRT }, { x: FRONT_LEFT.x, y: FRONT_LEFT.y + SKIRT }])}
-    fill="url(#fight-skirt)" />
-  <path d={`M${dp(FRONT_LEFT.x)} ${dp(FRONT_LEFT.y + SKIRT * 0.42)}H${dp(FRONT_RIGHT.x)}`} stroke="#f6d27a" strokeWidth=".7" />
-  <polygon points={points([BACK_LEFT, BACK_RIGHT, FRONT_RIGHT, FRONT_LEFT])} fill="url(#fight-canvas)" stroke="#dfe5ff" strokeWidth=".5" />
-  <g fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth=".3">
-    {[-0.5, 0, 0.5].map(value => <path key={value}
-      d={`M${dp(project(value, -1).x)} ${dp(project(value, -1).y)}L${dp(project(value, 1).x)} ${dp(project(value, 1).y)}`} />)}
-    {[-0.5, 0, 0.5].map(value => <path key={value}
-      d={`M${dp(project(-1, value).x)} ${dp(project(-1, value).y)}L${dp(project(1, value).x)} ${dp(project(1, value).y)}`} />)}
-    <polygon points={ring(0.46, 36)} strokeOpacity=".4" strokeWidth=".6" />
-    <polygon points={ring(0.34, 36)} strokeOpacity=".25" />
-  </g>
-  <Post x={-1} z={-1} pad="#d13d45" />
-  <Post x={1} z={-1} pad="#3e6fdc" />
-</>
+const Ring = memo(function Ring({ camera }: { camera: Camera }) {
+  const [backLeft, backRight, frontRight, frontLeft] = [project(-1, -1, 0, camera), project(1, -1, 0, camera), project(1, 1, 0, camera), project(-1, 1, 0, camera)]
+  const skirt = 3.5 * frontRight.scale
+  const line = (a: readonly [number, number], b: readonly [number, number]) =>
+    `M${dp(project(...a, 0, camera).x)} ${dp(project(...a, 0, camera).y)}L${dp(project(...b, 0, camera).x)} ${dp(project(...b, 0, camera).y)}`
+  return <>
+    <defs>
+      <linearGradient id="fight-canvas" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#8b97c4" /><stop offset="1" stopColor="#5e6ca3" />
+      </linearGradient>
+      <linearGradient id="fight-skirt" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#b53a54" /><stop offset="1" stopColor="#6e1f36" />
+      </linearGradient>
+    </defs>
+    <polygon points={points([frontLeft, frontRight, { x: frontRight.x, y: frontRight.y + skirt }, { x: frontLeft.x, y: frontLeft.y + skirt }])}
+      fill="url(#fight-skirt)" />
+    <path d={`M${dp(frontLeft.x)} ${dp(frontLeft.y + skirt * 0.42)}H${dp(frontRight.x)}`} stroke="#f6d27a" strokeWidth=".7" />
+    <polygon points={points([backLeft, backRight, frontRight, frontLeft])} fill="url(#fight-canvas)" stroke="#dfe5ff" strokeWidth=".5" />
+    <g fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth=".3">
+      {[-0.5, 0, 0.5].map(value => <path key={`v${value}`} d={line([value, -1], [value, 1])} />)}
+      {[-0.5, 0, 0.5].map(value => <path key={`h${value}`} d={line([-1, value], [1, value])} />)}
+      <polygon points={ring(0.46, 36, camera)} strokeOpacity=".4" strokeWidth=".6" />
+      <polygon points={ring(0.34, 36, camera)} strokeOpacity=".25" />
+    </g>
+    <Post x={-1} z={-1} pad="#d13d45" camera={camera} />
+    <Post x={1} z={-1} pad="#3e6fdc" camera={camera} />
+  </>
+})
 
-const FRONT_POSTS = <>
-  <Post x={-1} z={1} pad="#3e6fdc" />
-  <Post x={1} z={1} pad="#d13d45" />
-</>
+const FrontPosts = memo(function FrontPosts({ camera }: { camera: Camera }) {
+  return <>
+    <Post x={-1} z={1} pad="#3e6fdc" camera={camera} />
+    <Post x={1} z={1} pad="#d13d45" camera={camera} />
+  </>
+})
 
-function Ropes({ edges, fight, elapsed, opacity = 1 }: { edges: Edge[]; fight: Fight; elapsed: number; opacity?: number }) {
+function Ropes({ edges, fight, elapsed, camera, opacity = 1 }: { edges: Edge[]; fight: Fight; elapsed: number; camera: Camera; opacity?: number }) {
   return <g opacity={opacity}>
     {edges.map(edge => {
-      const a = project(...edge.from)
-      const b = project(...edge.to)
+      const a = project(...edge.from, 0, camera)
+      const b = project(...edge.to, 0, camera)
       const swing = wobble(fight, edge.side, elapsed) * 2
       const width = dp(0.45 * (a.scale + b.scale))
       return ROPES.map(({ height, color }) => {
@@ -218,12 +227,12 @@ function Stars({ elapsed }: { elapsed: number }) {
 
 const depth = (frame: FighterFrame) => frame.z < -1 ? 1 : Math.min(148, 100 + Math.round(frame.z * 50))
 
-function Fighter({ index, animalId, paletteId, frame, elapsed, render }: {
-  index: number; animalId: number; paletteId?: number; frame: FighterFrame; elapsed: number; render: RenderAnimal
+function Fighter({ index, animalId, paletteId, frame, elapsed, camera, render }: {
+  index: number; animalId: number; paletteId?: number; frame: FighterFrame; elapsed: number; camera: Camera; render: RenderAnimal
 }) {
   const { action, facing, out } = frame
-  const place = project(frame.x, frame.z, frame.lift)
-  const ground = project(frame.x, frame.z)
+  const place = project(frame.x, frame.z, frame.lift, camera)
+  const ground = project(frame.x, frame.z, 0, camera)
   const move = isFightMove(action) ? movePose(action, frame.progress) : undefined
   const hurt = action === 'hurt' ? hurtPose(frame.progress) : undefined
   const lunge = (move?.lunge ?? hurt?.shake ?? 0) * facing * 100
@@ -256,14 +265,14 @@ function Fighter({ index, animalId, paletteId, frame, elapsed, render }: {
   </>
 }
 
-export function FightArena({ result, renderAnimal, elapsed }: {
-  result: Competition; renderAnimal: RenderAnimal; elapsed: number
+export function FightArena({ result, fight, renderAnimal, elapsed }: {
+  result: Competition; fight: Fight; renderAnimal: RenderAnimal; elapsed: number
 }) {
-  const fight = useMemo(() => {
-    const ranked = standings(result)
-    const places = result.field.map((_, index) => ranked.findIndex(entry => entry.index === index) + 1)
-    return createFight(places, `${result.date}:${result.pet}:${result.at}`)
-  }, [result])
+  const stage = useRef<HTMLDivElement>(null)
+  const { width, height: stageHeight } = useSize(stage)
+  const aspect = width && stageHeight ? Math.round(stageHeight / width * 50) / 50 : 0
+  const camera = useMemo(() => aspect ? cameraFor(aspect) : DEFAULT_CAMERA, [aspect])
+  const view = `0 0 ${ARENA.width} ${camera.height}`
   const time = Math.max(0, Math.min(elapsed, fight.duration))
   const frames = sample(fight, time)
   const winner = result.field[fight.winner]
@@ -289,76 +298,75 @@ export function FightArena({ result, renderAnimal, elapsed }: {
       : time >= winAt ? { text: `${winner.name} wins!`, age: time - winAt, kind: 'win' } : undefined
 
   return <div className="fight">
-    <div className="fight-arena" aria-hidden="true" style={{ aspectRatio: `${ARENA.width} / ${ARENA.height}` }}>
-      <div className="fight-scene" style={vars({ translate: `${dp(shake * 0.8)}cqw ${dp(shake * 0.5)}cqw` })}>
-        <svg className="fight-layer" data-layer="backdrop" viewBox={`0 0 ${ARENA.width} ${ARENA.height}`}>
-          {BACKDROP}
-          <g transform={`translate(0 ${dp(-cheer)})`}>
-            <rect y="9" width="100" height="12" fill="url(#fight-crowd-far)" />
-            <rect y="15" width="100" height="12" fill="url(#fight-crowd-mid)" />
-            <rect y="21" width="100" height="9" fill="url(#fight-crowd-near)" />
-          </g>
-          <g>
-            <rect x="31" y="2" width="38" height="7.4" rx="1.4" fill="#17102f" stroke="#e1b04a" strokeWidth=".5" />
-            <text x="50" y="7.4" textAnchor="middle" fontSize="4.2" fontWeight="800" letterSpacing=".4" fill="#ffd05a">FIGHT NIGHT</text>
-          </g>
-          {FLOOR}
-        </svg>
-        <svg className="fight-layer" data-layer="ring" viewBox={`0 0 ${ARENA.width} ${ARENA.height}`}>{RING_BASE}</svg>
-        <svg className="fight-layer" data-layer="ropes" viewBox={`0 0 ${ARENA.width} ${ARENA.height}`}>
-          <Ropes edges={BACK_EDGES} fight={fight} elapsed={time} />
-        </svg>
-        {result.field.map((entry, index) => <Fighter key={index} index={index} animalId={entry.animalId}
-          paletteId={entry.paletteId} frame={frames[index]} elapsed={time} render={renderAnimal} />)}
-        <svg className="fight-layer" data-layer="front" viewBox={`0 0 ${ARENA.width} ${ARENA.height}`}>
-          {FRONT_POSTS}
-          <Ropes edges={FRONT_EDGES} fight={fight} elapsed={time} opacity={0.82} />
-        </svg>
-        <div className="fight-effects">
-          {fight.hits.map(hit => {
-            const age = time - hit.at
-            const length = hit.knockout ? KNOCKOUT_BURST_MS : BURST_MS
-            if (age < 0 || age >= length) return null
-            const p = project(hit.x, hit.z)
-            const grow = Math.min(1, age / 110)
-            const size = (hit.knockout ? 19 : 11) * (0.55 + 0.45 * grow * (2 - grow)) * p.scale
-            return <span key={`${hit.at}-${hit.target}`} className="fight-burst" data-knockout={hit.knockout || undefined}
-              style={vars({
-                left: `${dp(p.x)}cqw`, top: `${dp(p.y - 7 * p.scale)}cqw`, '--size': `${dp(size)}cqw`,
-                rotate: `${(hit.at / 20 % 7 - 3) * 4}deg`, opacity: dp(Math.min(1, 2.4 * (1 - age / length))),
-              })}>
-              <svg viewBox="-50 -50 100 100"><polygon points={STAR} /></svg>
-              <b>{hit.knockout ? 'KO!' : WORDS[hit.move]}</b>
-            </span>
-          })}
-          {fight.knockouts.map(knockout => {
-            const age = (time - knockout.landed) / 650
-            if (age < 0 || age >= 1) return null
-            const p = project(knockout.x, knockout.z)
-            return [-1, 0, 1].map(side => <i key={`${knockout.fighter}${side}`} className="fight-dust" style={vars({
-              left: `${dp(p.x + side * age * 7 * p.scale)}cqw`, top: `${dp(p.y - age * 2.4)}cqw`,
-              '--size': `${dp((2 + age * 4.5) * p.scale)}cqw`, opacity: dp(0.65 * (1 - age)),
-            })} />)
-          })}
-          {time >= winAt && Array.from({ length: 28 }, (_, piece) => {
-            const age = (time - winAt) / 1400
-            return <i key={piece} className="fight-confetti" style={vars({
-              left: `${(piece * 37 + 11) % 100}cqw`, top: `${dp(-4 + age * (62 + (piece * 13) % 34))}cqw`,
-              rotate: `${dp(age * 540 * (piece % 2 ? 1 : -1) + piece * 40)}deg`,
-              background: GLOVES[piece % 4], opacity: dp(Math.min(1, 3 * (1 - age))),
-            })} />
-          })}
-          {banner && <div className="fight-banner" data-kind={banner.kind} style={vars({
-            opacity: dp(banner.kind === 'bell' ? Math.min(1, banner.age / 100) * Math.min(1, (900 - banner.age) / 250) : Math.min(1, banner.age / 160)),
-            scale: dp(0.6 + 0.4 * Math.min(1, banner.age / 200)),
-          })}>{banner.text}</div>}
+    <div ref={stage} className="fight-stage">
+      <div className="fight-arena" aria-hidden="true" style={vars({ '--height': camera.height })}>
+        <div className="fight-scene" style={vars({ translate: `${dp(shake * 0.8)}cqw ${dp(shake * 0.5)}cqw` })}>
+          <svg className="fight-layer" data-layer="backdrop" viewBox={view}>
+            <Wall />
+            <g transform={`translate(0 ${dp(-cheer)})`}>
+              {UPPER_STANDS.map(tier => <rect key={tier} x="-400" y={tier} width="900" height="14" fill="url(#fight-crowd-far)" opacity={dp(0.9 + tier * 0.013)} />)}
+              <rect x="-400" y="9" width="900" height="12" fill="url(#fight-crowd-far)" />
+              <rect x="-400" y="15" width="900" height="12" fill="url(#fight-crowd-mid)" />
+              <rect x="-400" y="21" width="900" height="9" fill="url(#fight-crowd-near)" />
+            </g>
+            <Floor camera={camera} />
+          </svg>
+          <svg className="fight-layer" data-layer="ring" viewBox={view}><Ring camera={camera} /></svg>
+          <svg className="fight-layer" data-layer="ropes" viewBox={view}>
+            <Ropes edges={BACK_EDGES} fight={fight} elapsed={time} camera={camera} />
+          </svg>
+          {result.field.map((entry, index) => <Fighter key={index} index={index} animalId={entry.animalId}
+            paletteId={entry.paletteId} frame={frames[index]} elapsed={time} camera={camera} render={renderAnimal} />)}
+          <svg className="fight-layer" data-layer="front" viewBox={view}>
+            <FrontPosts camera={camera} />
+            <Ropes edges={FRONT_EDGES} fight={fight} elapsed={time} camera={camera} opacity={0.82} />
+          </svg>
+          <div className="fight-effects">
+            {fight.hits.map(hit => {
+              const age = time - hit.at
+              const length = hit.knockout ? KNOCKOUT_BURST_MS : BURST_MS
+              if (age < 0 || age >= length) return null
+              const p = project(hit.x, hit.z, 0, camera)
+              const grow = Math.min(1, age / 110)
+              const size = (hit.knockout ? 19 : 11) * (0.55 + 0.45 * grow * (2 - grow)) * p.scale
+              return <span key={`${hit.at}-${hit.target}`} className="fight-burst" data-knockout={hit.knockout || undefined}
+                style={vars({
+                  left: `${dp(p.x)}cqw`, top: `${dp(p.y - 7 * p.scale)}cqw`, '--size': `${dp(size)}cqw`,
+                  rotate: `${(hit.at / 20 % 7 - 3) * 4}deg`, opacity: dp(Math.min(1, 2.4 * (1 - age / length))),
+                })}>
+                <svg viewBox="-50 -50 100 100"><polygon points={STAR} /></svg>
+                <b>{hit.knockout ? 'KO!' : WORDS[hit.move]}</b>
+              </span>
+            })}
+            {fight.knockouts.map(knockout => {
+              const age = (time - knockout.landed) / 650
+              if (age < 0 || age >= 1) return null
+              const p = project(knockout.x, knockout.z, 0, camera)
+              return [-1, 0, 1].map(side => <i key={`${knockout.fighter}${side}`} className="fight-dust" style={vars({
+                left: `${dp(p.x + side * age * 7 * p.scale)}cqw`, top: `${dp(p.y - age * 2.4)}cqw`,
+                '--size': `${dp((2 + age * 4.5) * p.scale)}cqw`, opacity: dp(0.65 * (1 - age)),
+              })} />)
+            })}
+            {time >= winAt && Array.from({ length: 28 }, (_, piece) => {
+              const age = (time - winAt) / Math.max(1, fight.duration - winAt)
+              return <i key={piece} className="fight-confetti" style={vars({
+                left: `${(piece * 37 + 11) % 100}cqw`, top: `${dp(-4 + age * (camera.height * 0.8 + (piece * 13) % 34))}cqw`,
+                rotate: `${dp(age * 540 * (piece % 2 ? 1 : -1) + piece * 40)}deg`,
+                background: GLOVES[piece % 4], opacity: dp(Math.min(1, 3 * (1 - age))),
+              })} />
+            })}
+            {banner && <div className="fight-banner" data-kind={banner.kind} style={vars({
+              opacity: dp(banner.kind === 'bell' ? Math.min(1, banner.age / 100) * Math.min(1, (900 - banner.age) / 250) : Math.min(1, banner.age / 160)),
+              scale: dp(0.6 + 0.4 * Math.min(1, banner.age / 200)),
+            })}>{banner.text}</div>}
+          </div>
         </div>
       </div>
     </div>
-    <ul className="fight-roster" aria-label="Fighters">
+    <ul className="contest-roster" aria-label="Fighters">
       {result.field.map((entry, index) => {
         const out = frames[index].out || frames[index].action === 'fly'
-        return <li key={index} data-out={out || undefined} style={vars({ '--glove': GLOVES[index] })}>
+        return <li key={index} data-out={out || undefined} style={vars({ '--mark': GLOVES[index] })}>
           <i aria-hidden="true" />
           <span>{entry.name}{index === 0 && <strong> (you)</strong>}</span>
           {out && <em>Out</em>}
