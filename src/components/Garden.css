@@ -26,7 +26,8 @@
 .garden-stats {
   display: grid;
   gap: 0.3rem;
-  width: min(100%, 16rem);
+  width: min(100%, 19rem);
+  min-width: 0;
   margin-inline-start: auto;
   padding: 0.45rem 0.7rem 0.6rem;
   border: 1px solid var(--border);
@@ -447,9 +448,9 @@
 .garden-actions { z-index: 1; grid-row: 3; justify-self: center; max-width: 100%; }
 .garden-hotbar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr);
   gap: 2px;
-  width: min(24rem, calc(100vw - 2rem), max(15rem, 82dvh));
+  width: min(21rem, calc(100vw - 2rem), max(16rem, 82dvh));
   padding: 3px;
   border: 2px solid #191a19;
   background: #414441;
@@ -459,7 +460,7 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  aspect-ratio: 1;
+  min-height: 3.5rem;
   min-width: 0;
   border: 2px solid;
   border-color: #3b3e3a #92968d #92968d #3b3e3a;

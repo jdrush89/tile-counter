@@ -33,7 +33,7 @@ Edit a tile to set a minimum or maximum goal for a day, week (starting Monday), 
 
 To move entries, select one or more entries and a destination date, then save the changes. Entry times are preserved; their daily summary note moves with them and is appended to any existing destination note.
 
-The daily challenge is available at `/daily/` relative to the deployed app URL. Its four rounds are generated deterministically from the player's local calendar date.
+The daily challenge is available at `/daily/` relative to the deployed app URL. Its four rounds are generated deterministically from the player's local calendar date. Your first completed game of the day earns 10–100 Garden coins based on your score. Replays are practice.
 
 ## Garden
 
@@ -60,7 +60,15 @@ Select **Feed**, the second hotbar action, then click or tap above the grass ins
 
 With no tool selected, select an animal to see its name, species, sleep schedule, gender, age, happiness, and hunger in the top-right stats card. Rubbing refills happiness, and eating a bag refills the hunger meter (how well fed the animal is). From full, happiness takes 14 real days to empty and hunger takes 7, even while the Garden is closed.
 
-The card also shows power, resilience, stamina, senses, intellect, charm, and three kinds of speed: land, sea, and vertical (flying or climbing). Each ability has a current value and a permanent affinity from 1 to 100. For most species, no base affinity exceeds 90; a few signature abilities reach 95. An individual animal can only reach 100 with an affinity perk. Existing animals keep their saved scores. Affinity is intended to affect how fast an ability improves once progression is added; for now, current values stay at their starting scores.
+The card also shows power, resilience, stamina, senses, intellect, charm, and three kinds of speed: land, sea, and vertical (flying or climbing). Each ability has a current value and a permanent affinity from 1 to 100. For most species, no base affinity exceeds 90; a few signature abilities reach 95. An individual animal can only reach 100 with an affinity perk. Higher affinity earns more XP. Every 100 XP permanently adds one point to that ability.
+
+### Shop and daily competitions
+
+Select **Shop** to buy treats or permanent decorations. Choose a resident and select **Use** to consume a treat. It adds five points to its listed stats for 30 real minutes, including during competitions. The same treat cannot stack. Benches and arches appear in the meadow and animals can walk through them.
+
+Select **Compete** to choose a resident and watch four animals race, swim, climb, or spar. One random sport is available each local calendar day, always different from yesterday. The entire Garden gets one entry. The result is saved at entry, so leaving early or refreshing shows the same result. Every place pays coins and awards XP for three sport-specific abilities. Winning displays a trophy in the Garden and advances just that animal in that sport through Bronze, Silver, Gold, Platinum, and Diamond, with tougher rivals at each tier.
+
+Coins, purchases, boosts and competition results save on the guest device or sync with the signed-in account. If two offline devices play the same day, the first counting reward and first competition entry count. Purchases are applied in time order up to the available balance.
 
 ## Accounts and sync
 

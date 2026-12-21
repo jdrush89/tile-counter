@@ -8,12 +8,14 @@ import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, s
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
+import { abilities, petKey, SHOP, STAT_LABELS, TREATS, type GameAction, type GardenProgress, type Training } from '@/lib/garden-game'
+import { GardenAwards, GardenGames } from './GardenGames'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
 
 export type GardenRestPose = 'sit' | 'sleep'
-type RenderAnimal = (animalId: number, phase: number, pose?: GardenRestPose, paletteId?: number) => ReactNode
+export type RenderAnimal = (animalId: number, phase: number, pose?: GardenRestPose, paletteId?: number) => ReactNode
 const RUB_GRACE_MS = 180
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
 
@@ -31,12 +33,8 @@ function GardenEggStats({ egg, now, onClose }: { egg: GardenBrood; now: number; 
   )
 }
 
-const STAT_LABELS = {
-  power: 'Power', resilience: 'Resilience', stamina: 'Stamina', senses: 'Senses',
-  intellect: 'Intellect', charm: 'Charm', landSpeed: 'Land speed', seaSpeed: 'Sea speed', verticalSpeed: 'Vertical speed',
-}
-
-function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
+function GardenStats({ pet, now, visitor, starterHatchedAt, training, onClose }: {
+  training?: Training
   pet: GardenPet & { visitDay?: number }; now: number; visitor: boolean; starterHatchedAt: number; onClose: () => void
 }) {
   const species = GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name
@@ -45,7 +43,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
   const ageUnit = days >= 1 ? 'day' : 'hour'
   const gender = getGardenGender(pet)
   const { happiness, hunger } = visitor ? { happiness: 100, hunger: 100 } : getGardenCare(pet, now)
-  const stats = getGardenPetStats(pet, starterHatchedAt)
+  const stats = abilities(getGardenPetStats(pet, starterHatchedAt), training, now)
   return (
     <aside className="garden-stats" aria-label="Animal stats">
       <div className="garden-stats-title">
@@ -63,16 +61,22 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
       <div className="garden-stat-scroll" role="region" aria-label="Abilities" tabIndex={0}>
         <table className="garden-stat-table" aria-label="Ability scores">
           <thead>
-            <tr><th scope="col">Stat</th><th scope="col">Current</th><th scope="col">Affinity</th></tr>
+            <tr><th scope="col">Stat</th><th scope="col">Current</th><th scope="col">XP</th><th scope="col">Affinity</th></tr>
           </thead>
           <tbody>
             {GARDEN_STAT_KEYS.map(key => <tr key={key}>
               <th scope="row">{STAT_LABELS[key]}</th>
-              <td>{stats[key].current}</td>
+              <td>{stats[key].current - stats[key].bonus}{stats[key].bonus > 0 && <strong className="text-primary"> +{stats[key].bonus}</strong>}</td>
+              <td>{stats[key].xp}</td>
               <td>{stats[key].affinity}</td>
             </tr>)}
           </tbody>
         </table>
+        <p>100 XP adds one permanent point.</p>
+        {TREATS.map(item => {
+          const until = training?.boosts[item]
+          return until && until > now && <p key={item}>{SHOP[item].name}: {Math.ceil((until - now) / 60_000)} min left</p>
+        })}
       </div>
     </aside>
   )
@@ -292,7 +296,9 @@ interface RubGesture {
   restored?: boolean
 }
 
-export function Garden({ state, onChange, onClose, renderAnimal }: {
+export function Garden({ state, onChange, onClose, renderAnimal, progressData, recordEvent }: {
+  progressData: GardenProgress
+  recordEvent: GameAction
   state: GardenState | undefined
   onChange: (next: GardenChange) => void
   onClose: () => void
@@ -324,7 +330,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     viewport.addEventListener('wheel', zoomAtPointer, { passive: false })
     return () => viewport.removeEventListener('wheel', zoomAtPointer)
   }, [])
-  const [progress, setProgress] = useState(0)
+  const [hatchProgress, setHatchProgress] = useState(0)
   const [warm, setWarm] = useState(false)
   const [now, setNow] = useState(Date.now)
   const [happyPet, setHappyPet] = useState<string>()
@@ -367,6 +373,14 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   const selectedPet = tool ? undefined
     : inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
   const time = getGardenTime(now)
+
+  useEffect(() => {
+    const expiries = Array.from(progressData.training.values()).flatMap(skill => Object.values(skill.boosts))
+    const next = Math.min(...expiries.filter(expiry => expiry > now))
+    if (!Number.isFinite(next)) return
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [progressData, now])
 
   useEffect(() => {
     if (kind !== 'pet') return
@@ -427,7 +441,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
       const active = activeUntil > previous && now - previous < RUB_GRACE_MS * 2
       if (kind === 'egg' && active && !done.current) {
         total.current = getRubProgress(total.current, previous, now, activeUntil)
-        setProgress(total.current)
+        setHatchProgress(total.current)
         if (total.current >= HATCH_TIME_MS) {
           done.current = true
           latestChange.current(hatchGardenPet(animalId, Date.now(), Math.random() < 0.5 ? 'female' : 'male'))
@@ -569,6 +583,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
           </div>
           {selectedEgg && <GardenEggStats egg={selectedEgg} now={now} onClose={() => setInspectedPet(undefined)} />}
           {selectedPet && state?.kind === 'pet' && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
+            training={inspectedPet ? progressData.training.get(petKey(state, inspectedPet)) : undefined}
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 
@@ -635,6 +650,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             '--garden-zoom': camera.zoom,
           } as CSSProperties}>
           <GardenLandscape />
+          <GardenAwards progress={progressData} />
           {visitor && (
             <div className="garden-visitor garden-animal"
               style={{ '--animal-size': `${getGardenGrowth(visitor, now).width}px` } as CSSProperties}
@@ -670,7 +686,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
                 <GardenEgg id={state.animalId} />
               </div>
               <p>{name} egg</p>
-              <progress max={HATCH_TIME_MS} value={progress} aria-label="Egg hatching progress" />
+              <progress max={HATCH_TIME_MS} value={hatchProgress} aria-label="Egg hatching progress" />
             </div>
           )}
 
@@ -714,7 +730,9 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
               onClick={() => selectTool('feed')}>
               <img src={foodBag} alt="" /> <span>Feed</span>
             </button>
-            {Array.from({ length: 5 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
+            <GardenGames garden={state?.kind === 'pet' ? state : undefined} now={now}
+              progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
+              onOpen={() => { setTool(undefined); setInspectedPet(undefined); setNow(Date.now()) }} />
           </div>
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>
