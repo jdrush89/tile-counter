@@ -78,15 +78,26 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
   )
 }
 
-function GardenLandscape() {
+const GARDEN_WIDTH = 2.5 // In viewport widths.
+
+function clampGardenLeft(left: number, zoom: number) {
+  return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
+}
+
+function GardenSky() {
   return (
-    <div className="garden-landscape" aria-hidden="true">
-      <svg className="garden-sky" viewBox="0 0 800 240" preserveAspectRatio="xMidYMin meet">
+      <svg className="garden-sky" viewBox="0 0 800 240" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
         <circle className="garden-sun" cx="652" cy="106" r="24" />
         <path className="garden-moon" d="M653 80a26 26 0 1 0 26 36 24 24 0 0 1-26-36Z" />
         <path className="garden-stars" d="M76 45h.1m61 55h.1m45-60h.1m63 117h.1m28-75h.1m54-57h.1m68 100h.1m55-76h.1m62 44h.1m55-62h.1m24 138h.1m107-112h.1m39 75h.1m25-88h.1" />
         <path className="garden-cloud" d="M65 130q-15-17 13-21 7-21 30-10 23-10 33 8 28 1 19 23ZM370 83q-10-13 13-17 9-17 30-8 22-4 28 10 19 4 15 15ZM517 184q-12-17 12-20 8-18 29-11 20-7 32 9 23 3 19 22Z" />
       </svg>
+  )
+}
+
+function GardenLandscape() {
+  return (
+    <div className="garden-landscape" aria-hidden="true">
       <svg className="garden-hedge" viewBox="0 0 800 100" preserveAspectRatio="none">
         <path d="M0 100V58q20-26 50-8 22-38 58-19 38-42 71 3 35-12 63 22 38-14 66 14 32-19 66-3 29-19 62 1 32-32 73-16 26-35 61-19 39-41 74 1 38-17 63 14 41-15 67 21 15-12 26-11v42Z" />
         <path className="garden-grass" d="M121 98l-5-7m5 7 3-10m77 10 6-7m100 7-4-9m4 9 6-6m173 6 5-7m119 7-5-8m5 8 7-6m68 6 5-10" />
@@ -99,6 +110,23 @@ function GardenLandscape() {
         </svg>
       </div>
       <div className="garden-gate" />
+      <svg className="garden-fountain" viewBox="0 0 180 140">
+        <path className="garden-fountain-spray" d="M90 73V16M89 30Q64 6 46 51M91 30q25-24 43 21M89 34Q47 15 32 91m59-57q42-19 57 57M46 59v8m88-8v8" />
+        <path className="garden-fountain-stone" d="M72 105l8-40h20l8 40ZM65 62h50q-5 16-25 16T65 62ZM14 101h152q-8 35-76 35T14 101Z" />
+        <ellipse className="garden-fountain-water" cx="90" cy="101" rx="76" ry="15" />
+        <path className="garden-fountain-stone" d="M75 98l5-25h20l5 25q-15 9-30 0Z" />
+        <path className="garden-fountain-ripple" d="M28 103q62 18 123 0M51 99q7-3 15-3m50 0q8 0 15 3" />
+      </svg>
+      <div className="garden-forest">
+        {[[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78],
+          [0, 49], [13, 61], [27, 55], [42, 69], [55, 55], [70, 65], [85, 52], [100, 63]].map(([left, height], index) => (
+          <svg key={left} className={index < 7 ? 'garden-tree garden-tree-distant' : 'garden-tree'}
+            style={{ left: `${left}%`, height: `${height}%` }} viewBox="0 0 80 114" preserveAspectRatio="xMidYMax meet">
+            <path className="garden-tree-trunk" d="M35 113l2-42h6l3 42Z" />
+            <path d="M40 1 61 39H52L70 63H59L79 91Q40 108 1 91l20-28H10l18-24H19Z" />
+          </svg>
+        ))}
+      </div>
     </div>
   )
 }
@@ -175,7 +203,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
       (event.target instanceof Element && event.target.closest('[data-name-target]'))) return
     const { left, right, bottom, width } = foodLayer.current.getBoundingClientRect()
     if (!width || event.clientX < left || event.clientX > right || event.clientY >= bottom) return
-    const height = bottom - event.clientY
+    const height = (bottom - event.clientY) * foodLayer.current.clientWidth / width
     const bag = {
       id: nextFoodId.current++,
       x: (event.clientX - left) / width,
@@ -191,8 +219,10 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
     const saved = new Map(previous.current.map(pet => [pet.id, pet]))
     const roster = new Map(pets.map(({ id, pet }) => [id, pet]))
     const sleeping = new Set(pets.filter(({ id, pet }) => id !== holding && id !== happy && isGardenBedtime(pet.animalId, time)).map(({ id }) => id))
-    previous.current = pets.map(({ id }, index) =>
-      setGardenSleep(saved.get(id) ?? startGardenActivity(id, index, id === entering), sleeping.has(id)))
+    previous.current = pets.map(({ id }, index) => {
+      const start = startGardenActivity(id, index, id === entering)
+      return setGardenSleep(saved.get(id) ?? { ...start, x: start.x / GARDEN_WIDTH }, sleeping.has(id))
+    })
     setMotion(previous.current)
     if (!pets.length) return
 
@@ -271,6 +301,28 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
   const [tool, setTool] = useState<'rub' | 'feed'>()
   const rubMode = tool === 'rub'
   const feedMode = tool === 'feed' && state?.kind === 'pet'
+  const scene = useRef<HTMLDivElement>(null)
+  const [camera, setCamera] = useState({ left: 0, zoom: 1 })
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ pointer: number; x: number; left: number; moved: boolean } | null>(null)
+  const ignoreClick = useRef(false)
+  useEffect(() => {
+    const viewport = scene.current
+    if (!viewport) return
+    const zoomAtPointer = (event: WheelEvent) => {
+      if (event.ctrlKey || drag.current) return
+      event.preventDefault()
+      const { left, width, height } = viewport.getBoundingClientRect()
+      const anchor = (event.clientX - left) / width
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1)
+      setCamera(current => {
+        const zoom = Math.min(1.7, Math.max(1, current.zoom * Math.exp(-delta * 0.002)))
+        return { zoom, left: clampGardenLeft(current.left + anchor * (1 / current.zoom - 1 / zoom), zoom) }
+      })
+    }
+    viewport.addEventListener('wheel', zoomAtPointer, { passive: false })
+    return () => viewport.removeEventListener('wheel', zoomAtPointer)
+  }, [])
   const [progress, setProgress] = useState(0)
   const [warm, setWarm] = useState(false)
   const [now, setNow] = useState(Date.now)
@@ -482,6 +534,12 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
     if (!tool || incubating.some(egg => egg.id === id)) setInspectedPet(id)
   }
 
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointer !== event.pointerId) return
+    drag.current = null
+    setDragging(false)
+  }
+
   return (
     <main className="garden-page" aria-label="Garden">
         <header className="garden-header">
@@ -513,16 +571,66 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 
-        <div className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode}
+        <div ref={scene} className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode}
+          data-dragging={dragging} tabIndex={0} role="region" aria-label="Garden landscape"
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0) return
+            ignoreClick.current = false
+            if (!tool) drag.current = { pointer: event.pointerId, x: event.clientX, left: camera.left, moved: false }
+          }}
+          onPointerMove={event => {
+            const current = drag.current
+            if (!current || current.pointer !== event.pointerId) return
+            const distance = event.clientX - current.x
+            if (!current.moved) {
+              if (Math.abs(distance) < 6) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              current.moved = true
+              ignoreClick.current = true
+              setDragging(true)
+            }
+            const offset = distance / event.currentTarget.clientWidth
+            setCamera(({ zoom }) => ({ zoom, left: clampGardenLeft(current.left - offset / zoom, zoom) }))
+          }}
+          onPointerLeave={event => { if (!drag.current?.moved) endDrag(event) }}
+          onPointerUp={endDrag} onPointerCancel={endDrag}
+          onLostPointerCapture={event => { if (event.target === event.currentTarget) endDrag(event) }}
+          onFocus={event => {
+            if (event.target === event.currentTarget || !event.target.matches(':focus-visible')) return
+            const viewport = event.currentTarget.getBoundingClientRect()
+            const target = event.target.getBoundingClientRect()
+            const offset = target.left < viewport.left ? target.left - viewport.left
+              : Math.max(0, target.right - viewport.right)
+            if (offset) setCamera(({ zoom, left }) => ({
+              zoom, left: clampGardenLeft(left + offset / (viewport.width * zoom), zoom),
+            }))
+          }}
+          onClickCapture={event => {
+            if (!ignoreClick.current || event.detail === 0) return
+            event.preventDefault()
+            event.stopPropagation()
+          }}
           onClick={event => {
             const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-name-target]') : null
             inspectTarget(target?.dataset.nameTarget)
           }}
           onKeyDown={event => {
+            if (event.target === event.currentTarget && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+              if (tool) return
+              event.preventDefault()
+              const direction = event.key === 'ArrowRight' ? 1 : -1
+              setCamera(({ zoom, left }) => ({ zoom, left: clampGardenLeft(left + direction * 0.5 / zoom, zoom) }))
+              return
+            }
             if (event.key !== 'Enter' && event.key !== ' ') return
             if (!(event.target instanceof HTMLElement) || !event.target.dataset.nameTarget) return
             event.preventDefault()
             inspectTarget(event.target.dataset.nameTarget)
+          }}>
+          <GardenSky />
+          <div className="garden-world" style={{
+            width: `${GARDEN_WIDTH * 100}%`,
+            transform: `translateX(${-camera.left * camera.zoom * 100 / GARDEN_WIDTH}%) scale(${camera.zoom})`,
           }}>
           <GardenLandscape />
           {visitor && (
@@ -574,12 +682,12 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
                 inspected={inspectedPet} feeding={feedMode} onEat={recordCare} renderAnimal={renderAnimal} />
               {incubating.map((egg, index) => (
                 <div className="garden-nest" key={egg.id} style={{
-                  '--nest-left': `${58 + (index % 5) * 7}%`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,
+                  '--nest-left': `${58 + (index % 5) * 7}cqw`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,
                 } as CSSProperties}>
                   <button type="button" className="garden-rub-target" data-name-target={egg.id}
                     aria-label="Inspect egg" aria-pressed={inspectedPet === egg.id}
                     onPointerDown={event => {
-                      event.stopPropagation()
+                      if (rubMode) event.stopPropagation()
                       startRub(event, event.currentTarget, undefined, egg.id)
                     }}>
                     <GardenEgg id={egg.animalId} />
@@ -591,6 +699,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
               ))}
             </div>
           )}
+          </div>
         </div>
 
         <footer className="garden-actions">
