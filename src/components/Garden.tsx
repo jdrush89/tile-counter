@@ -79,6 +79,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, onClose }: {
 }
 
 const GARDEN_WIDTH = 2.5 // In viewport widths.
+const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
 
 function clampGardenLeft(left: number, zoom: number) {
   return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
@@ -316,7 +317,7 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
       const anchor = (event.clientX - left) / width
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1)
       setCamera(current => {
-        const zoom = Math.min(1.7, Math.max(1, current.zoom * Math.exp(-delta * 0.002)))
+        const zoom = Math.min(1.7, Math.max(GARDEN_MIN_ZOOM, current.zoom * Math.exp(-delta * 0.002)))
         return { zoom, left: clampGardenLeft(current.left + anchor * (1 / current.zoom - 1 / zoom), zoom) }
       })
     }
@@ -631,7 +632,8 @@ export function Garden({ state, onChange, onClose, renderAnimal }: {
           <div className="garden-world" style={{
             width: `${GARDEN_WIDTH * 100}%`,
             transform: `translateX(${-camera.left * camera.zoom * 100 / GARDEN_WIDTH}%) scale(${camera.zoom})`,
-          }}>
+            '--garden-zoom': camera.zoom,
+          } as CSSProperties}>
           <GardenLandscape />
           {visitor && (
             <div className="garden-visitor garden-animal"
