@@ -27,6 +27,7 @@ import { applyHistoryEdits, getHistoryDateKey, searchHistory, type HistoryEdits 
 import { getGoal, getGoalTotals } from '@/lib/goals'
 import { ANIMAL_OPTIONS, DAILY_ANIMALS, NO_ANIMAL, UNLOCKABLE_ANIMALS } from '@/lib/animals'
 import { Garden, type GardenRestPose } from '@/components/Garden'
+import { countingCoins, gardenProgress, mergeGameEvents, type GameEvent } from '@/lib/garden-game'
 import type { GardenState } from '@/lib/garden'
 
 const COLORS = [
@@ -3329,7 +3330,15 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const [guestEvents, setGuestEvents, tallyEventsLoaded] = useStorage<TallyEvent[]>(`tally-events-${deviceId}`, [])
   const [guestNotes, setGuestNotes, dailyTallyNotesLoaded] = useStorage<DailyTallyNote[]>(`daily-tally-notes-${deviceId}`, [])
   const [guestGarden, setGuestGarden, guestGardenLoaded] = useStorage<GardenState | null>(`garden-${deviceId}`, null)
+  const [guestGame, setGuestGame, guestGameLoaded] = useStorage<GameEvent[]>(`garden-game-${deviceId}`, [], !account)
   const accountSync = useAccountSync(account?.id ?? null, deviceId)
+  const game = account ? accountSync.data?.gardenGame : guestGame
+  const progress = useMemo(() => gardenProgress(game ?? []), [game])
+  const recordEvent = (event: GameEvent) => {
+    const update = (previous: GameEvent[] = []) => mergeGameEvents(previous, [event])
+    if (account) accountSync.setGardenGame(update)
+    else setGuestGame(update)
+  }
   const garden = account ? accountSync.data?.garden : guestGarden ?? undefined
   const tallies = account ? accountSync.data?.tallies : guestTallies
   const setTallies = account ? accountSync.setTallies : setGuestTallies
@@ -3337,8 +3346,8 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
   const setTallyEvents = account ? accountSync.setTallyEvents : setGuestEvents
   const dailyTallyNotes = account ? accountSync.data?.dailyTallyNotes : guestNotes
   const setDailyTallyNotes = account ? accountSync.setDailyTallyNotes : setGuestNotes
-  const [dailyChallengeAttempts, , dailyChallengeAttemptsLoaded] = useStorage<DailyChallengeAttempts>(DAILY_CHALLENGE_ATTEMPTS_KEY, {})
-  const storageLoaded = (account ? !!accountSync.data : talliesLoaded && tallyEventsLoaded && dailyTallyNotesLoaded) && purchasedAnimalsLoaded && dailyChallengeAttemptsLoaded
+  const [dailyChallengeAttempts, setDailyChallengeAttempts, dailyChallengeAttemptsLoaded] = useStorage<DailyChallengeAttempts>(DAILY_CHALLENGE_ATTEMPTS_KEY, {}, true)
+  const storageLoaded = (account ? !!accountSync.data : talliesLoaded && tallyEventsLoaded && dailyTallyNotesLoaded && guestGameLoaded) && purchasedAnimalsLoaded && dailyChallengeAttemptsLoaded
   
   const [newTitle, setNewTitle] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -3726,6 +3735,22 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
     setDailyTallyNotes(data.dailyTallyNotes)
   }
 
+  if (window.location.pathname.replace(/\/+$/, '').endsWith('/daily')) {
+    if (accountSync.pending) return <SyncConflictDialog conflict={accountSync.pending} resolve={accountSync.resolveConflicts} />
+    return <DailyChallenge animals={DAILY_ANIMALS} counted={new Set([...progress.counted, ...Object.keys(currentDailyChallengeAttempts)])}
+      onComplete={(date, score, maxScore) => {
+        const at = Date.now()
+        setDailyChallengeAttempts(current => current?.[date] ? current : {
+          ...current, [date]: { completedAt: at, score, maxScore },
+        })
+        if (progress.counted.has(date) || currentDailyChallengeAttempts[date]) return 0
+        const coins = countingCoins(score, maxScore)
+        recordEvent({ kind: 'count', at, date, coins })
+        return coins
+      }}
+      renderAnimal={(animalId, legPhase) => <RunningAnimal variant={animalId} legPhase={legPhase} />} />
+  }
+
   if (showGarden) {
     const exitGarden = () => {
       if (window.history.state?.fromTallies === true) {
@@ -3744,6 +3769,7 @@ function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceI
       <p role="status" className="p-4">Loading your garden…</p>
     ) : (
       <Garden key={garden ? `${garden.kind}-${garden.animalId}` : 'empty'} state={garden}
+        progressData={progress} recordEvent={recordEvent}
         onChange={account ? accountSync.setGarden : next => setGuestGarden(previous =>
           typeof next === 'function' ? next(previous ?? undefined) ?? null : next)}
         onClose={exitGarden}
@@ -4227,7 +4253,6 @@ function App() {
   const auth = useAuth()
   const [accountDialogOpen, setAccountDialogOpen] = useState(false)
   const { theme, setTheme, isLoaded: themeLoaded } = useTheme()
-  const isDailyChallenge = window.location.pathname.replace(/\/+$/, '').endsWith('/daily')
 
   if (!themeLoaded) {
     return (
@@ -4237,20 +4262,6 @@ function App() {
           <p className="text-muted-foreground">Loading your tallies...</p>
         </div>
       </div>
-    )
-  }
-
-  if (isDailyChallenge) {
-    return (
-      <>
-        <DailyChallenge
-          animals={DAILY_ANIMALS}
-          renderAnimal={(animalId, legPhase) => (
-            <RunningAnimal variant={animalId} legPhase={legPhase} />
-          )}
-        />
-        <Toaster position="top-center" />
-      </>
     )
   }
 

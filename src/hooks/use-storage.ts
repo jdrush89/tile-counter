@@ -85,7 +85,8 @@ export const getPlatform = () => {
 
 export function useStorage<T>(
   key: string,
-  defaultValue: T
+  defaultValue: T,
+  syncTabs = false
 ): [T | undefined, (value: T | ((prev: T | undefined) => T)) => void, boolean] {
   const [value, setValue] = useState<T | undefined>(undefined)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -127,10 +128,22 @@ export function useStorage<T>(
     loadValue()
   }, [key])
 
+  useEffect(() => {
+    if (!syncTabs || isNative || !isLoaded) return
+    const refresh = (event: StorageEvent) => {
+      if (event.key !== key || event.storageArea !== window.localStorage) return
+      const saved = window.localStorage.getItem(key)
+      setValue(saved === null ? defaultValue : JSON.parse(saved))
+    }
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [key, syncTabs, isNative, isLoaded, defaultValue])
+
   const setStoredValue = useCallback(
     (newValue: T | ((prev: T | undefined) => T)) => {
+      const saved = syncTabs && !isNative ? window.localStorage.getItem(key) : null
       const resolvedValue = typeof newValue === 'function'
-        ? (newValue as (prev: T | undefined) => T)(valueRef.current)
+        ? (newValue as (prev: T | undefined) => T)(saved === null ? valueRef.current : JSON.parse(saved))
         : newValue
 
       valueRef.current = resolvedValue
@@ -151,7 +164,7 @@ export function useStorage<T>(
         }
       }
     },
-    [key, isNative]
+    [key, isNative, syncTabs]
   )
 
   return [value, setStoredValue, isLoaded]

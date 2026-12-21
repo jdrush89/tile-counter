@@ -3,11 +3,8 @@ import { ArrowLeft, ArrowRight, CalendarBlank, Check, Copy, Play, ShareNetwork, 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { useStorage } from '@/hooks/use-storage'
-import {
-  DAILY_CHALLENGE_ATTEMPTS_KEY,
-  type DailyChallengeAttempts,
-} from '@/lib/daily-challenge-storage'
+import { dailyRandom } from '@/lib/daily-random'
+import { getHistoryDateKey } from '@/lib/history'
 
 export interface DailyAnimal {
   id: number
@@ -16,6 +13,8 @@ export interface DailyAnimal {
 
 interface DailyChallengeProps {
   animals: DailyAnimal[]
+  counted: ReadonlySet<string>
+  onComplete: (date: string, score: number, maxScore: number) => number
   renderAnimal: (animalId: number, legPhase: number) => ReactNode
 }
 
@@ -51,33 +50,6 @@ const ROUND_RANGES = [
   { mode: 'most' as const, min: 30, max: 150, typeCount: 3 },
   { mode: 'total' as const, min: 50, max: 300, typeCount: 7 },
 ]
-
-function getLocalDateKey(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function hashSeed(value: string) {
-  let hash = 2166136261
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return hash >>> 0
-}
-
-function createRandom(seed: number) {
-  let state = seed || 1
-  return () => {
-    state += 0x6d2b79f5
-    let value = state
-    value = Math.imul(value ^ (value >>> 15), value | 1)
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 function randomInt(random: () => number, min: number, max: number) {
   return Math.floor(random() * (max - min + 1)) + min
@@ -129,7 +101,7 @@ function getRoundDuration(roundIndex: number, total: number) {
 
 function createDailyRounds(dateKey: string, animals: DailyAnimal[]) {
   return ROUND_RANGES.map((settings, roundIndex): DailyRound => {
-    const random = createRandom(hashSeed(`${dateKey}:round:${roundIndex + 1}`))
+    const random = dailyRandom(`${dateKey}:round:${roundIndex + 1}`)
     const total = randomInt(random, settings.min, settings.max)
     const availableTypes = Math.min(settings.typeCount, animals.length, total)
     const selectedAnimals = shuffled(animals, random).slice(0, availableTypes)
@@ -211,8 +183,8 @@ function getAccuracyMessage(answer: number, correct: number) {
   return `${closeness} You were ${distance} ${direction}.`
 }
 
-export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
-  const dateKey = getLocalDateKey()
+export function DailyChallenge({ animals, renderAnimal, counted, onComplete }: DailyChallengeProps) {
+  const [dateKey, setDateKey] = useState(() => getHistoryDateKey(new Date()))
   const rounds = useMemo(() => createDailyRounds(dateKey, animals), [animals, dateKey])
   const [roundIndex, setRoundIndex] = useState(0)
   const [phase, setPhase] = useState<ChallengePhase>('intro')
@@ -221,7 +193,7 @@ export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
   const [trackedAnimalCounts, setTrackedAnimalCounts] = useState<Record<number, number>>({})
   const [scores, setScores] = useState<number[]>([])
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle')
-  const [, setDailyChallengeAttempts] = useStorage<DailyChallengeAttempts>(DAILY_CHALLENGE_ATTEMPTS_KEY, {})
+  const [earned, setEarned] = useState(0)
   const trackedCountRef = useRef(0)
   const trackedAnimalCountsRef = useRef<Record<number, number>>({})
   const round = rounds[roundIndex]
@@ -292,20 +264,7 @@ export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
 
   const continueChallenge = () => {
     if (roundIndex === rounds.length - 1) {
-      const firstAttemptScore = scores.reduce((total, score) => total + score, 0)
-      setDailyChallengeAttempts((current) => {
-        const attempts = current ?? {}
-        if (attempts[dateKey]) return attempts
-
-        return {
-          ...attempts,
-          [dateKey]: {
-            completedAt: Date.now(),
-            maxScore: rounds.length * 100,
-            score: firstAttemptScore,
-          },
-        }
-      })
+      setEarned(onComplete(dateKey, finalScore, maxScore))
       setPhase('complete')
       return
     }
@@ -320,6 +279,7 @@ export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
   }
 
   const resetChallenge = () => {
+    setDateKey(getHistoryDateKey(new Date()))
     setRoundIndex(0)
     setScores([])
     setShareStatus('idle')
@@ -440,7 +400,10 @@ export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
                   </div>
                 ))}
               </div>
-              <Button className="w-full gap-2" size="lg" onClick={() => setPhase('ready')}>
+              <p className="text-center text-sm">{counted.has(dateKey)
+                ? 'Practice round: today’s coins are already claimed.'
+                : 'Earn 10–100 Garden coins on your first completed game today. Higher scores earn more.'}</p>
+              <Button className="w-full gap-2" size="lg" onClick={() => { setDateKey(getHistoryDateKey(new Date())); setPhase('ready') }}>
                 Start today&apos;s challenge
                 <ArrowRight size={18} weight="bold" />
               </Button>
@@ -743,6 +706,10 @@ export function DailyChallenge({ animals, renderAnimal }: DailyChallengeProps) {
               <div>
                 <p className="text-sm font-medium text-primary">Today&apos;s challenge complete</p>
                 <h2 className="text-4xl font-bold mt-1">{finalScore} / {maxScore}</h2>
+                <p className="mt-2 font-semibold" role="status">
+                  {earned ? `+${earned} Garden coins` : 'Practice game · Daily coins already earned'}
+                </p>
+                <a className="text-sm underline" href={`${homeUrl}?view=garden`}>Visit the Garden</a>
                 <p className="text-muted-foreground mt-2">
                   {finalScore === maxScore
                     ? 'A flawless animal count!'

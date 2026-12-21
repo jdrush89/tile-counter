@@ -1,5 +1,6 @@
 import type { GoalDirection, GoalPeriod } from './goals'
 import { mergeGardenAdoptions, type GardenState } from './garden.ts'
+import { mergeGameEvents, type GameEvent } from './garden-game.ts'
 
 export interface Tally {
   id: string
@@ -30,6 +31,7 @@ export interface AccountData {
   tallyEvents: TallyEvent[]
   dailyTallyNotes: DailyTallyNote[]
   garden?: GardenState
+  gardenGame?: GameEvent[]
 }
 
 export const EMPTY_ACCOUNT_DATA: AccountData = { tallies: [], tallyEvents: [], dailyTallyNotes: [] }
@@ -117,5 +119,8 @@ export function mergeAccountData(
     }
   }
   if (garden) data.garden = garden
+  if (local.gardenGame || remote.gardenGame) {
+    data.gardenGame = mergeGameEvents(local.gardenGame ?? [], remote.gardenGame ?? [])
+  }
   return { data, conflicts }
 }

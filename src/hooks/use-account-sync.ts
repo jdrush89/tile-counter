@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
 import { GARDEN_SPECIES, MAX_GARDEN_NAME_LENGTH } from '@/lib/garden'
 import { GARDEN_STAT_KEYS, type GardenStats } from '@/lib/garden-stats'
+import { gameEventSchema } from '@/lib/garden-game'
 
 const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
 const gardenStats = z.record(z.enum(GARDEN_STAT_KEYS), z.object({
@@ -50,6 +51,7 @@ const dataSchema = z.object({
       })).optional(),
     }),
   ]).nullish().transform(garden => garden ?? undefined),
+  gardenGame: z.array(gameEventSchema).optional(),
 }).refine(data => new Set(data.tallies.map(tally => tally.id)).size === data.tallies.length, 'Duplicate tally IDs need to be resolved before syncing').transform(data => ({
   ...data,
   tallies: data.tallies.map(tally => ({ ...tally, animalType: tally.animalType ?? 0 })),
@@ -117,14 +119,15 @@ export function useAccountSync(userId: string | null, deviceId: string) {
         if (!acquired) throw new Error('This account is already open in another tab. Close that tab and reload.')
       }
 
-      const [stored, tallies, tallyEvents, dailyTallyNotes, garden] = await Promise.all([
+      const [stored, tallies, tallyEvents, dailyTallyNotes, garden, gardenGame] = await Promise.all([
         readStorage<Cache>(`account-sync-${userId}`),
         readStorage<AccountData['tallies']>(`tallies-${deviceId}`),
         readStorage<AccountData['tallyEvents']>(`tally-events-${deviceId}`),
         readStorage<AccountData['dailyTallyNotes']>(`daily-tally-notes-${deviceId}`),
         readStorage<AccountData['garden']>(`garden-${deviceId}`),
+        readStorage<AccountData['gardenGame']>(`garden-game-${deviceId}`),
       ])
-      const guest = dataSchema.parse({ tallies: tallies ?? [], tallyEvents: tallyEvents ?? [], dailyTallyNotes: dailyTallyNotes ?? [], garden })
+      const guest = dataSchema.parse({ tallies: tallies ?? [], tallyEvents: tallyEvents ?? [], dailyTallyNotes: dailyTallyNotes ?? [], garden, gardenGame: gardenGame ?? undefined })
       if (!active) return
       if (!stored) {
         persist({ data: guest, base: EMPTY_ACCOUNT_DATA, revision: null, guestBase: guest })
@@ -268,5 +271,6 @@ export function useAccountSync(userId: string | null, deviceId: string) {
     setTallyEvents: ((value) => setField('tallyEvents', value)) as Setter<AccountData['tallyEvents']>,
     setDailyTallyNotes: ((value) => setField('dailyTallyNotes', value)) as Setter<AccountData['dailyTallyNotes']>,
     setGarden: (value: AccountData['garden'] | ((previous: AccountData['garden']) => AccountData['garden'])) => setField('garden', value),
+    setGardenGame: (update: (previous: AccountData['gardenGame']) => NonNullable<AccountData['gardenGame']>) => setField('gardenGame', update),
   }
 }
