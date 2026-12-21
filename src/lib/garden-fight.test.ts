@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ARENA, createFight, fightDuration, FIGHT_STEP_MS, project, type Fight } from './garden-fight.ts'
+import { ARENA, cameraFor, createFight, DEFAULT_CAMERA, fightDuration, FIGHT_STEP_MS, project, type Fight } from './garden-fight.ts'
 
 const placements = [[1, 2, 3, 4], [4, 3, 2, 1], [3, 1, 4, 2], [2, 4, 1, 3]]
 const fights = placements.flatMap(places => Array.from({ length: 30 }, (_, seed) => ({
@@ -75,5 +75,20 @@ test('animals never stack on one another or leave the screen, and never teleport
         })
       })
     })
+  }
+})
+
+test('taller screens get a higher camera that keeps every animal on screen', () => {
+  assert.deepEqual(cameraFor(0.5), DEFAULT_CAMERA)
+  assert.equal(cameraFor(9).height, 150)
+  const cameras = [0.85, 0.95, 1.05, 1.15, 1.6, 2.2].map(cameraFor)
+  cameras.slice(1, 4).forEach((camera, index) => assert.ok(camera.front > cameras[index].front && camera.back >= cameras[index].back))
+  for (const camera of cameras) {
+    for (const { fight } of fights.slice(0, 24)) {
+      fight.frames.forEach(frame => frame.forEach(fighter => {
+        const spot = project(fighter.x, fighter.z, fighter.lift, camera)
+        assert.ok(spot.x > 7 && spot.x < ARENA.width - 7 && spot.y > 5 && spot.y < camera.height - 5)
+      }))
+    }
   }
 })

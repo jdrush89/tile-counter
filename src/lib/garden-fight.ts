@@ -57,7 +57,7 @@ const KO_GAP_MS = 3100
 const PREP_MS = 1500
 const HURT_MS = 420
 const FLIGHT_MS = 950
-const CELEBRATE_MS = 2400
+const CELEBRATE_MS = 3000
 const WALK_SPEED = 0.8
 const LIMIT = 0.86
 const MIN_GAP = 0.34
@@ -89,12 +89,29 @@ export function hurtPose(progress: number) {
   return { shake: Math.sin(progress * 28) * left * 0.05, tilt: -14 * left, flash: left > 0.7 }
 }
 
-const BACK = { y: 30, left: 28, right: 72 }
-const FRONT = { y: 66, left: 16, right: 84 }
+const BACK = { left: 28, right: 72 }
+const FRONT = { left: 16, right: 84 }
 export const ARENA = { width: 100, height: 78 } as const
 
+// Where the back and front edges of the ring sit on a screen that is `height` units tall (the width is always 100).
+export interface Camera {
+  height: number
+  back: number
+  front: number
+}
+
+export const DEFAULT_CAMERA: Camera = { height: ARENA.height, back: 30, front: 66 }
+const MAX_HEIGHT = 150
+
+// Taller screens look down on the ring from higher up, which stretches it towards the viewer to fill the space.
+export function cameraFor(aspect: number): Camera {
+  const height = Math.max(ARENA.height, Math.min(MAX_HEIGHT, Math.round(aspect * 100)))
+  const extra = height - ARENA.height
+  return { height, back: DEFAULT_CAMERA.back + extra * 0.15, front: DEFAULT_CAMERA.front + extra * 0.85 }
+}
+
 // Screen position, in arena units, of a point of the ring, plus how big things look there.
-export function project(x: number, z: number, lift = 0) {
+export function project(x: number, z: number, lift = 0, camera: Camera = DEFAULT_CAMERA) {
   const depth = (z + 1) / 2
   const left = BACK.left + (FRONT.left - BACK.left) * depth
   const right = BACK.right + (FRONT.right - BACK.right) * depth
@@ -102,7 +119,7 @@ export function project(x: number, z: number, lift = 0) {
   const edge = Math.max(0, Math.min(1, (Math.max(Math.abs(x), Math.abs(z)) - 1) / 0.12))
   return {
     x: left + (right - left) * (x + 1) / 2,
-    y: BACK.y + (FRONT.y - BACK.y) * depth + 3.5 * scale * edge - lift * 24 * scale,
+    y: camera.back + (camera.front - camera.back) * depth + 3.5 * scale * edge - lift * 24 * scale,
     scale,
   }
 }
