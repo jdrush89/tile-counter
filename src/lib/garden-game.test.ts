@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from './account-data.ts'
 import { getGardenPetStats, type PetGarden } from './garden.ts'
 import {
-  abilities, countingCoins, enterCompetition, gameEventSchema, gardenProgress, mergeGameEvents,
+  abilities, countingCoins, enterCompetition, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
   petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
 } from './garden-game.ts'
 import { getHistoryDateKey } from './history.ts'
@@ -118,4 +118,51 @@ test('higher affinity earns more XP at the same placement; tiers increase diffic
     events.push(entry)
   }
   assert.equal(gardenProgress(events).trophies.length, 6)
+})
+
+test('a treat needs one in stock and cannot be re-given while its boost is active', () => {
+  const stocked: GameEvent[] = [
+    credit,
+    { kind: 'buy', at: noon + 1, id: 'a', item: 'apple' },
+    { kind: 'buy', at: noon + 2, id: 'b', item: 'apple' },
+  ]
+  assert.ok(isTreat('apple') && !isTreat('bench') && !isTreat(undefined))
+  assert.deepEqual(giveTreat(gardenProgress([credit]), key, 'apple', noon + 10, 'x'), { refused: 'none' })
+  const given = giveTreat(gardenProgress(stocked), key, 'apple', noon + 10, 'x')
+  assert.ok('event' in given)
+  assert.deepEqual(given.event, { kind: 'use', at: noon + 10, id: 'x', item: 'apple', pet: key })
+  const after = gardenProgress([...stocked, given.event])
+  assert.equal(after.stock.apple, 1)
+  assert.deepEqual(giveTreat(after, key, 'apple', noon + 20, 'y'), { refused: 'active', until: noon + 10 + TREAT_MS })
+  assert.ok('event' in giveTreat(after, key, 'apple', noon + 10 + TREAT_MS, 'z'))
+  assert.ok('event' in giveTreat(after, petKey(garden, '2'), 'apple', noon + 20, 'w'))
+  assert.deepEqual(giveTreat(after, key, 'biscuit', noon + 20, 'v'), { refused: 'none' })
+})
+
+test('extra entries skip the daily limit but still pay, train and merge by their own id', () => {
+  const daily = enterCompetition(garden, 'starter', gardenProgress([]), noon)!
+  const entered = gardenProgress([daily])
+  assert.equal(enterCompetition(garden, 'starter', entered, noon + 5), undefined)
+  const extra = enterCompetition(garden, 'starter', entered, noon + 5, { id: 'extra-1', sport: 'Fighting' })!
+  assert.equal(extra.id, 'extra-1')
+  assert.equal(extra.sport, 'Fighting')
+  assert.equal(extra.date, daily.date)
+  assert.deepEqual(Object.keys(extra.xp), SPORT_STATS.Fighting)
+  assert.deepEqual(gameEventSchema.parse(JSON.parse(JSON.stringify(extra))), extra)
+
+  const both = mergeGameEvents([daily], [extra, extra])
+  assert.deepEqual(both, mergeGameEvents([extra], [daily]))
+  assert.equal(both.length, 2)
+  const progress = gardenProgress(both)
+  assert.equal(progress.competitions.get(daily.date), daily)
+  assert.equal(progress.coins, prize(daily).coins + prize(extra).coins)
+  assert.equal(progress.trophies.length, [daily, extra].filter(entry => prize(entry).place === 1).length)
+  assert.ok(progress.training.get(key)!.xp.power)
+  assert.ok(progress.training.get(key)!.xp.landSpeed)
+
+  const earlier = { ...extra, at: noon - 5 }
+  assert.equal(gardenProgress([earlier, daily]).competitions.get(daily.date), daily)
+  const again = enterCompetition(garden, 'starter', progress, noon + 9, { id: 'extra-2', sport: 'Fighting' })!
+  assert.equal(again.tier, prize(extra).place === 1 ? 1 : 0)
+  assert.equal(mergeGameEvents([extra], [{ ...again, at: extra.at }]).length, 2)
 })

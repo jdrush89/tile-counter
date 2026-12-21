@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Coins, Storefront, Trophy } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { GARDEN_ANIMALS } from '@/lib/animals'
+import { fightDuration } from '@/lib/garden-fight'
 import { getGardenPetStats, getGardenResidents, type PetGarden } from '@/lib/garden'
 import {
-  abilities, DECORATIONS, enterCompetition, petKey, prize, SHOP, sportForDate, SPORT_STATS,
+  abilities, DECORATIONS, enterCompetition, petKey, prize, SHOP, SPORTS, sportForDate, SPORT_STATS,
   standings, STAT_LABELS, TIERS, TREATS, TREAT_BONUS, TREAT_MS,
-  type Competition, type Decoration, type GameAction, type GardenProgress,
+  type Competition, type Decoration, type GameAction, type GardenProgress, type Sport, type Treat,
 } from '@/lib/garden-game'
 import { getHistoryDateKey } from '@/lib/history'
 import type { RenderAnimal } from './Garden'
+import { FightArena } from './GardenFight'
 import './GardenGames.css'
+
+const TRACK_MS = 6000
+const FIGHT_FINISH = ['Last one standing', 'Out in the final', 'Out in round 2', 'Out in round 1']
 
 type GameProps = {
   garden?: PetGarden
@@ -19,6 +24,30 @@ type GameProps = {
   progress: GardenProgress
   recordEvent: GameAction
   renderAnimal: RenderAnimal
+}
+
+export function TreatIcon({ item }: { item: Treat }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
+    {item === 'apple' ? <>
+      <path d="M12 7.2C9.6 5.3 4.8 6.6 4.8 11.7c0 4.3 2.9 8.8 5.6 8.8 1 0 1.2-.5 1.6-.5s.6.5 1.6.5c2.7 0 5.6-4.5 5.6-8.8 0-5.1-4.8-6.4-7.2-4.5Z"
+        fill="#d9443f" stroke="#674129" strokeWidth="1.5" />
+      <path d="M12 7.2c0-1.7.5-3 1.8-4" fill="none" stroke="#674129" strokeWidth="1.5" />
+      <path d="M13.4 5c1.1-1.5 3-1.7 4.3-1-.6 1.7-2.5 2.4-4.3 1Z" fill="#6c9a48" stroke="#365332" strokeWidth="1" />
+      <path d="M7.3 11c.2-1.3 1-2.1 2.1-2.4" fill="none" stroke="#fff" strokeOpacity=".65" strokeWidth="1.4" />
+    </> : item === 'berries' ? <>
+      <path d="M12 7.2c0-1.5.6-2.6 1.7-3.4" fill="none" stroke="#674129" strokeWidth="1.5" />
+      <path d="M13 5.2c1.2-1.4 3.1-1.5 4.3-.8-.6 1.7-2.6 2.3-4.3.8Z" fill="#6c9a48" stroke="#365332" strokeWidth="1" />
+      <circle cx="8.2" cy="15.2" r="4" fill="#7b4fc9" stroke="#674129" strokeWidth="1.5" />
+      <circle cx="15.8" cy="15.2" r="4" fill="#7b4fc9" stroke="#674129" strokeWidth="1.5" />
+      <circle cx="12" cy="10.6" r="4" fill="#9366de" stroke="#674129" strokeWidth="1.5" />
+      <path d="M6.7 14c.3-.8.9-1.3 1.6-1.4M14.3 14c.3-.8.9-1.3 1.6-1.4M10.6 9.4c.3-.7.8-1.1 1.4-1.2"
+        fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.2" />
+    </> : <>
+      <circle cx="12" cy="12" r="8.6" fill="#e4b46f" stroke="#674129" strokeWidth="1.5" />
+      <circle cx="12" cy="12" r="5.8" fill="none" stroke="#b9823f" strokeWidth="1.1" strokeDasharray="1.6 2" />
+      <path d="M13.2 6.8 9.4 12.6h2.7l-1.1 4.6 4-6h-2.8Z" fill="#fff3c4" stroke="#8a5a2b" strokeWidth="1" />
+    </>}
+  </svg>
 }
 
 function Ornament({ item }: { item: Decoration }) {
@@ -78,10 +107,7 @@ function ResidentPicker({ garden, id, select, renderAnimal }: Pick<GameProps, 'g
   </label>
 }
 
-function GardenShop({ garden, progress, now, recordEvent, renderAnimal }: GameProps) {
-  const [id, select] = useState('starter')
-  const key = garden && petKey(garden, id)
-  const training = key ? progress.training.get(key) : undefined
+function GardenShop({ progress, recordEvent }: GameProps) {
   const buy = (item: keyof typeof SHOP) =>
     recordEvent({ kind: 'buy', item, id: crypto.randomUUID(), at: Date.now() })
   return <>
@@ -90,22 +116,19 @@ function GardenShop({ garden, progress, now, recordEvent, renderAnimal }: GamePr
       <DialogDescription aria-live="polite">{progress.coins} coins · <a className="underline" href={`${import.meta.env.BASE_URL}daily/`}>Play Daily Animal Dash</a></DialogDescription>
     </DialogHeader>
     {progress.rejected > 0 && <p role="alert">Some offline purchases or treat uses couldn’t be applied after syncing. Check your balance and inventory.</p>}
-    <ResidentPicker garden={garden} id={id} select={select} renderAnimal={renderAnimal} />
     <section>
       <h3 className="font-semibold">Treats</h3>
-      <p className="text-muted-foreground">Use one for +{TREAT_BONUS} on each listed stat for {TREAT_MS / 60_000} minutes.</p>
+      <p className="text-muted-foreground">Buy treats here, then give them to your animals from the action bar in the Garden. Each gives +{TREAT_BONUS} on its stats for {TREAT_MS / 60_000} minutes.</p>
       {TREATS.map(item => {
         const { name, cost, stats } = SHOP[item]
-        const remaining = (training?.boosts[item] ?? 0) - now
         return <div className="shop-row" key={item}>
-          <div className="grow"><strong>{name} × {progress.stock[item]}</strong>
+          <TreatIcon item={item} />
+          <div className="grow"><strong>{name}</strong>
             <p>{stats.map(stat => STAT_LABELS[stat]).join(', ')}</p>
-            {remaining > 0 && <p role="status">Active · {Math.ceil(remaining / 60_000)} min left</p>}
+            <p>Owned: {progress.stock[item]}</p>
           </div>
           <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
             aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>
-          <Button size="sm" disabled={!key || !progress.stock[item] || remaining > 0} aria-label={`Use ${name}`}
-            onClick={() => key && recordEvent({ kind: 'use', id: crypto.randomUUID(), at: Date.now(), item, pet: key })}>Use</Button>
         </div>
       })}
     </section>
@@ -125,29 +148,8 @@ function GardenShop({ garden, progress, now, recordEvent, renderAnimal }: GamePr
   </>
 }
 
-function Arena({ result, renderAnimal, elapsed }: { result: Competition; renderAnimal: RenderAnimal; elapsed: number }) {
+function Track({ result, renderAnimal, elapsed }: { result: Competition; renderAnimal: RenderAnimal; elapsed: number }) {
   const ranked = standings(result)
-  if (result.sport === 'Fighting') {
-    const round = Math.min(2, Math.floor(elapsed / 2000))
-    const pairs = [[0, 1, 2, 3], [0, 2, 3, 1], [0, 3, 1, 2]][round]
-    const time = elapsed % 2000
-    return <div className="contest-arena sparring">
-      <strong>Round {round + 1} of 3</strong>
-      {[0, 2].map(start => <div className="sparring-ring" key={start}>
-        {pairs.slice(start, start + 2).map((index, side) => {
-          const animal = result.field[index]
-          const winner = ranked.findIndex(a => a.index === index) < ranked.findIndex(a => a.index === pairs[start + 1 - side])
-          const step = time < 1400 ? Math.abs(Math.sin(time / 225)) * 36 : winner ? 30 : 0
-          return <div key={index} style={{ transform: `translateX(${side ? -step : step}%)` }}>
-            <span className="contest-avatar" style={{ scale: side ? '-1 1' : '1' }}>
-              {renderAnimal(animal.animalId, time / 64, time >= 1400 && !winner ? 'sit' : undefined, animal.paletteId)}
-            </span>
-            <b>{index === 0 ? 'You' : animal.name}{time >= 1400 && winner && ' +1'}</b>
-          </div>
-        })}
-      </div>)}
-    </div>
-  }
   const climbing = result.sport === 'Climbing'
   return <div className="contest-arena track" data-sport={result.sport}>
     {result.field.map((animal, index) => {
@@ -165,55 +167,70 @@ function Arena({ result, renderAnimal, elapsed }: { result: Competition; renderA
   </div>
 }
 
-function DailyCompetition({ garden, progress, recordEvent, now, renderAnimal }: GameProps) {
+function DailyCompetition({ garden, progress, recordEvent, now, renderAnimal, debug }: GameProps & { debug: boolean }) {
   const [id, select] = useState('starter')
   const [started, setStarted] = useState<number>()
   const [elapsed, setElapsed] = useState(0)
+  const [pick, setPick] = useState<Sport>()
+  const [extra, setExtra] = useState<Competition>()
   const date = getHistoryDateKey(new Date(now))
-  const sport = sportForDate(date)
-  const result = progress.competitions.get(date)
+  const sport = debug && pick ? pick : sportForDate(date)
+  const result = debug ? extra : progress.competitions.get(date)
   const pet = garden && getGardenResidents(garden).find(entry => entry.id === id)?.pet
   const training = garden && progress.training.get(petKey(garden, id))
   const tier = training?.tiers[sport] ?? 0
   const stats = garden && pet && abilities(getGardenPetStats(pet, garden.hatchedAt), training, now)
-  const watching = result && result.at === started && elapsed < 6000
+  const duration = result?.sport === 'Fighting' ? fightDuration(result.field.length) : TRACK_MS
+  const watching = result && result.at === started && elapsed < duration
   useEffect(() => {
     if (!watching) return
     const begin = performance.now()
-    const timer = window.setInterval(() => setElapsed(performance.now() - begin), 40)
-    return () => window.clearInterval(timer)
+    let frame = requestAnimationFrame(function tick(time) {
+      setElapsed(Math.max(0, time - begin))
+      frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [watching, started])
   function start() {
     if (!garden) return
-    const entry = enterCompetition(garden, id, progress, Date.now())
-    if (!entry || entry.date !== date) return
+    const entry = enterCompetition(garden, id, progress, Date.now(), debug ? { id: crypto.randomUUID(), sport } : undefined)
+    if (!entry || (!debug && entry.date !== date)) return
     recordEvent(entry)
+    if (debug) setExtra(entry)
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setElapsed(0)
       setStarted(entry.at)
     }
   }
   return <>
-    <DialogHeader>
+    <DialogHeader className="pr-5">
       <DialogTitle>Daily competition · {sport}</DialogTitle>
-      <DialogDescription>{TIERS[result?.tier ?? tier]} · {result ? result.field[0].name : 'One entry for your whole Garden today'}</DialogDescription>
+      <DialogDescription>{TIERS[result?.tier ?? tier]} · {result ? result.field[0].name : debug ? 'Choose a sport and an animal' : 'One entry for your whole Garden today'}</DialogDescription>
     </DialogHeader>
     {!result ? <>
+      {debug && <div role="group" aria-label="Sport" className="grid grid-cols-2 gap-1 sm:grid-cols-4">
+        {SPORTS.map(option => <Button key={option} type="button" size="sm" variant={option === sport ? 'default' : 'outline'}
+          aria-pressed={option === sport} onClick={() => setPick(option)}>{option}</Button>)}
+      </div>}
       <ResidentPicker garden={garden} id={id} select={select} renderAnimal={renderAnimal} />
       {stats && <div className="grid grid-cols-3 gap-1 text-center">
         {SPORT_STATS[sport].map(key => <div className="rounded-lg bg-secondary py-2" key={key}>
           {STAT_LABELS[key]}<strong className="block text-lg">{stats[key].current}</strong>
         </div>)}
       </div>}
-      <p>Watch four animals {sport === 'Fighting' ? 'spar in three rounds' : 'compete to finish first'}. Every place earns coins and XP. Win a trophy
+      <p>Watch four animals {sport === 'Fighting' ? 'brawl in the ring until only one is left standing' : 'compete to finish first'}. Every place earns coins and XP. Win a trophy
         {tier < TIERS.length - 1 && ` and unlock ${TIERS[tier + 1]} in ${sport} for this animal`}.</p>
       <Button disabled={!pet} onClick={start}>Enter {TIERS[tier]} {sport}</Button>
-    </> : watching ? <Arena result={result} elapsed={elapsed} renderAnimal={renderAnimal} /> :
-      <Results result={result} renderAnimal={renderAnimal} />}
+    </> : watching ? <>
+      {result.sport === 'Fighting' ? <FightArena result={result} elapsed={elapsed} renderAnimal={renderAnimal} /> :
+        <Track result={result} elapsed={elapsed} renderAnimal={renderAnimal} />}
+      <Button variant="ghost" size="sm" className="justify-self-end" onClick={() => setElapsed(duration)}>Skip</Button>
+    </> : <Results result={result} renderAnimal={renderAnimal}
+      again={debug ? () => { setExtra(undefined); setStarted(undefined) } : undefined} />}
   </>
 }
 
-function Results({ result, renderAnimal }: { result: Competition; renderAnimal: RenderAnimal }) {
+function Results({ result, renderAnimal, again }: { result: Competition; renderAnimal: RenderAnimal; again?: () => void }) {
   const { place, coins } = prize(result)
   return <>
     <div role="status" className="rounded-lg bg-secondary p-3 text-center">
@@ -224,28 +241,41 @@ function Results({ result, renderAnimal }: { result: Competition; renderAnimal: 
       <li key={index} className="flex items-center gap-3 border-b py-1">
         {rank + 1}<span className="contest-avatar">{renderAnimal(animalId, 0, undefined, paletteId)}</span>
         <span className="break-all">{name}{index === 0 && <strong> (you)</strong>}</span>
-        {result.sport === 'Fighting' && <span className="ml-auto whitespace-nowrap">{3 - rank} {rank === 2 ? 'pt' : 'pts'}</span>}
+        {result.sport === 'Fighting' && <span className="ml-auto whitespace-nowrap text-xs">{FIGHT_FINISH[rank]}</span>}
       </li>)}</ol>
     <p>{SPORT_STATS[result.sport].map(key => `${STAT_LABELS[key]} +${result.xp[key]} XP`).join(' · ')}</p>
-    <p className="text-muted-foreground">Today’s entry is complete. Come back tomorrow for a different sport.</p>
+    {again ? <Button onClick={again}>Compete again</Button> :
+      <p className="text-muted-foreground">Today’s entry is complete. Come back tomorrow for a different sport.</p>}
   </>
 }
 
-export function GardenGames({ onOpen, ...props }: GameProps & { onOpen: () => void }) {
-  return <>
-    {(['Shop', 'Compete'] as const).map(label =>
-      <Dialog key={label} onOpenChange={open => { if (open) onOpen() }}>
-        <DialogTrigger asChild>
-          <button type="button" className="garden-slot">
-            {label === 'Shop' ? <Storefront weight="fill" /> : <Trophy weight="fill" />}{label}
-          </button>
-        </DialogTrigger>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 text-sm sm:p-6">
-          {label === 'Shop' ? <GardenShop {...props} /> : <DailyCompetition {...props} />}
-        </DialogContent>
-      </Dialog>)}
-    <span className="garden-slot" aria-label={`${props.progress.coins} coins`}>
-      <Coins weight="fill" color="#ffda59" />{props.progress.coins}
-    </span>
-  </>
+function MenuDialog({ trigger, onOpen, children }: { trigger: ReactNode; onOpen: () => void; children: ReactNode }) {
+  return <Dialog onOpenChange={open => { if (open) onOpen() }}>
+    <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 text-sm sm:p-6">{children}</DialogContent>
+  </Dialog>
+}
+
+export function GardenMenu({ onOpen, debug = false, ...props }: GameProps & { onOpen: () => void; debug?: boolean }) {
+  const { coins } = props.progress
+  return <div className="garden-menu" role="group" aria-label="Shop and competitions">
+    <MenuDialog onOpen={onOpen} trigger={
+      <Button type="button" variant="outline" className="garden-menu-coins" aria-label={`${coins} coins. Open the shop`}>
+        <Coins weight="fill" color="#e9a800" aria-hidden="true" />{coins}
+      </Button>}>
+      <GardenShop {...props} />
+    </MenuDialog>
+    <MenuDialog onOpen={onOpen} trigger={
+      <Button type="button" variant="outline" aria-label="Shop" title="Shop">
+        <Storefront weight="fill" aria-hidden="true" /><span className="garden-menu-label">Shop</span>
+      </Button>}>
+      <GardenShop {...props} />
+    </MenuDialog>
+    <MenuDialog onOpen={onOpen} trigger={
+      <Button type="button" variant="outline" aria-label="Compete" title="Compete">
+        <Trophy weight="fill" aria-hidden="true" /><span className="garden-menu-label">Compete</span>
+      </Button>}>
+      <DailyCompetition {...props} debug={debug} />
+    </MenuDialog>
+  </div>
 }

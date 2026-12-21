@@ -24,9 +24,9 @@ export const DECORATIONS = ['bench', 'arch'] as const
 export type Treat = typeof TREATS[number]
 export type Decoration = typeof DECORATIONS[number]
 export const SHOP = {
-  apple: { name: 'Trail apple', cost: 15, stats: ['stamina', 'resilience'] },
-  berries: { name: 'Dash berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] },
-  biscuit: { name: 'Power biscuit', cost: 20, stats: ['power', 'senses', 'intellect'] },
+  apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] },
+  berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] },
+  biscuit: { name: 'Power biscuit', short: 'Biscuit', cost: 20, stats: ['power', 'senses', 'intellect'] },
   bench: { name: 'Meadow bench', cost: 45 },
   arch: { name: 'Rose arch', cost: 75 },
 } as const
@@ -44,6 +44,7 @@ const competition = z.object({
   tier: z.number().int().min(0).max(TIERS.length - 1),
   field: z.array(entrant).length(4),
   xp: z.record(z.enum(GARDEN_STAT_KEYS), z.number().int().positive()),
+  id: z.string().optional(),
 })
 export const gameEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('count'), at, date, coins: z.number().int().min(0).max(100) }),
@@ -71,21 +72,19 @@ export function sportForDate(key: string): Sport {
 }
 
 function eventKey(event: GameEvent) {
-  return 'date' in event ? `${event.kind}:${event.date}` : event.id
+  if (event.kind === 'count') return `count:${event.date}`
+  if (event.kind === 'competition') return event.id ?? `competition:${event.date}`
+  return event.id
 }
 
 const eventOrder = { count: 0, competition: 1, buy: 2, use: 3 }
+const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 
 // Merge immutable receipts, not balances. The earliest entry for a date wins across devices.
 export function mergeGameEvents(a: GameEvent[], b: GameEvent[]) {
   const seen = new Set<string>()
-  return [...a, ...b].sort((x, y) => {
-    const order = x.at - y.at || eventOrder[x.kind] - eventOrder[y.kind]
-    if (order) return order
-    const left = 'id' in x ? x.id : JSON.stringify(x)
-    const right = 'id' in y ? y.id : JSON.stringify(y)
-    return left < right ? -1 : left > right ? 1 : 0
-  }).filter(event => {
+  return [...a, ...b].sort((x, y) => x.at - y.at || eventOrder[x.kind] - eventOrder[y.kind] ||
+    compare(eventKey(x), eventKey(y)) || compare(JSON.stringify(x), JSON.stringify(y))).filter(event => {
     const key = eventKey(event)
     if (seen.has(key)) return false
     seen.add(key)
@@ -147,8 +146,10 @@ export function gardenProgress(events: GameEvent[]) {
       skill.boosts[event.item] = event.at + TREAT_MS
       continue
     }
-    if (competitions.has(event.date)) continue
-    competitions.set(event.date, event)
+    if (!event.id) {
+      if (competitions.has(event.date)) continue
+      competitions.set(event.date, event)
+    }
     const { place, coins: reward } = prize(event)
     coins += reward
     for (const stat of SPORT_STATS[event.sport]) {
@@ -173,19 +174,36 @@ export function abilities(stats: GardenStats, skill: Training | undefined, now: 
   }, {} as Record<Stat, GardenStats[Stat] & { xp: number; bonus: number }>)
 }
 
-export function enterCompetition(garden: PetGarden, id: string, progress: GardenProgress, now: number): Competition | undefined {
+export function isTreat(item: string | undefined): item is Treat {
+  return TREATS.some(treat => treat === item)
+}
+
+export type TreatResult =
+  | { event: Extract<GameEvent, { kind: 'use' }> }
+  | { refused: 'none' | 'active'; until?: number }
+
+export function giveTreat(progress: GardenProgress, pet: string, item: Treat, now: number, id: string): TreatResult {
+  if (!progress.stock[item]) return { refused: 'none' }
+  const until = progress.training.get(pet)?.boosts[item] ?? 0
+  if (until > now) return { refused: 'active', until }
+  return { event: { kind: 'use', at: now, id, item, pet } }
+}
+
+export function enterCompetition(
+  garden: PetGarden, id: string, progress: GardenProgress, now: number, extra?: { id: string; sport: Sport },
+): Competition | undefined {
   const date = getHistoryDateKey(new Date(now))
   const resident = getGardenResidents(garden).find(entry => entry.id === id)
-  if (!resident || progress.competitions.has(date)) return
+  if (!resident || (!extra && progress.competitions.has(date))) return
   const { pet } = resident
   const key = petKey(garden, id)
   const skill = progress.training.get(key)
-  const sport = sportForDate(date)
+  const sport = extra?.sport ?? sportForDate(date)
   const tier = skill?.tiers[sport] ?? 0
   const stats = abilities(getGardenPetStats(pet, garden.hatchedAt), skill, now)
   const [primary, second, third] = SPORT_STATS[sport]
   const ability = (stats[primary].current * 3 + stats[second].current + stats[third].current) / 5
-  const random = dailyRandom(`contest:${date}`)
+  const random = dailyRandom(extra ? `contest:${date}:${extra.id}` : `contest:${date}`)
   const pool = GARDEN_ANIMALS.filter(animal => animal.id !== pet.animalId)
   const score = ability + random() * 4
   const rivals = [0, 1, 2].map(index => {
@@ -196,7 +214,7 @@ export function enterCompetition(garden: PetGarden, id: string, progress: Garden
   const xp: Competition['xp'] = {}
   for (const stat of SPORT_STATS[sport]) xp[stat] = 65 + stats[stat].affinity + beaten * 15
   return {
-    kind: 'competition', at: now, date, pet: key, tier, sport, xp,
+    kind: 'competition', at: now, date, pet: key, tier, sport, xp, ...(extra ? { id: extra.id } : {}),
     field: [{ name: pet.name ?? 'Your animal', animalId: pet.animalId, paletteId: pet.paletteId, score }, ...rivals],
   }
 }

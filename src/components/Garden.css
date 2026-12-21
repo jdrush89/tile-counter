@@ -9,26 +9,38 @@
 
 .garden-header {
   z-index: 1;
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "back prompts menu"
+    ". prompts stats";
+  align-items: start;
+  column-gap: 0.5rem;
   pointer-events: none;
 }
-.garden-header-main {
+.garden-header > .garden-back { grid-area: back; }
+.garden-header > .garden-menu { grid-area: menu; }
+.garden-header > .garden-prompts { grid-area: prompts; justify-self: start; }
+.garden-header > .garden-stats { grid-area: stats; margin-top: 0.5rem; }
+.garden-menu {
   display: flex;
-  align-items: flex-start;
-  flex: 1 1 20rem;
-  flex-wrap: wrap;
-  min-width: 0;
-  gap: 0.5rem;
+  justify-self: end;
+  gap: 0.4rem;
+  pointer-events: auto;
 }
+.garden-menu > button {
+  padding-inline: 0.75rem;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.garden-menu-coins { font-variant-numeric: tabular-nums; font-weight: 700; }
 .garden-stats {
   display: grid;
   gap: 0.3rem;
-  width: min(100%, 19rem);
+  justify-self: end;
+  width: 19rem;
+  max-width: 100%;
   min-width: 0;
-  margin-inline-start: auto;
   padding: 0.45rem 0.7rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 0.65rem;
@@ -85,6 +97,20 @@
 .garden-name-form label { width: 100%; font-size: 0.8rem; }
 .garden-name-form input { width: min(10rem, 55%); }
 .garden-name-form [role="alert"] { width: 100%; color: var(--destructive); }
+@media (max-width: 40rem) {
+  .garden-header {
+    grid-template-areas:
+      "back . menu"
+      "prompts prompts prompts"
+      "stats stats stats";
+  }
+  .garden-header > .garden-prompts { margin-top: 0.5rem; }
+  .garden-header > .garden-stats { justify-self: stretch; width: auto; }
+}
+@media (max-width: 23rem) {
+  .garden-menu-label { display: none; }
+  .garden-menu > button { padding-inline: 0.6rem; }
+}
 
 .garden-scene {
   --garden-ground-height: max(20cqh, 7.5rem);
@@ -445,22 +471,41 @@
 }
 .garden-hearts svg:nth-child(2) { margin-top: -0.5rem; }
 .garden-animal[data-happy="true"] > .animal-sprite { animation: garden-bounce 260ms ease-in-out infinite alternate; }
-.garden-actions { z-index: 1; grid-row: 3; justify-self: center; max-width: 100%; }
+.garden-actions { position: relative; z-index: 1; grid-row: 3; justify-self: center; max-width: 100%; }
+.garden-hint {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  translate: -50% 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: 0.8rem;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.garden-hint:empty { opacity: 0; }
 .garden-hotbar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.2fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
-  width: min(21rem, calc(100vw - 2rem), max(16rem, 82dvh));
+  width: min(24rem, calc(100vw - 2rem), max(15rem, 82dvh));
   padding: 3px;
   border: 2px solid #191a19;
   background: #414441;
   box-shadow: 0 3px 0 #0005;
 }
 .garden-slot {
+  position: relative;
   display: grid;
   place-content: center;
   justify-items: center;
-  min-height: 3.5rem;
+  aspect-ratio: 1;
   min-width: 0;
   border: 2px solid;
   border-color: #3b3e3a #92968d #92968d #3b3e3a;
@@ -472,11 +517,26 @@
   text-shadow: 0 1px #232623;
 }
 .garden-slot :is(svg, img) { width: clamp(0.85rem, 4vw, 1.4rem); height: auto; }
+.garden-treat-slot { font-size: clamp(0.5rem, 2.1vw, 0.66rem); }
+.garden-treat-slot:disabled > svg { opacity: 0.4; }
+.garden-slot-count {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  min-width: 1.15em;
+  padding-inline: 0.25em;
+  border-radius: 99px;
+  background: #191a19;
+  color: #ffda59;
+  font-size: 0.85em;
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: none;
+}
 button.garden-slot:not(:disabled) { cursor: pointer; }
 button.garden-slot:disabled { color: #d3d5d0; }
 button.garden-slot:not(:disabled):hover { background: #737b6d; }
 button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
-  position: relative;
   z-index: 1;
   outline: 2px solid #faf5dc;
   border-color: #d8d3bc #555748 #555748 #d8d3bc;
@@ -486,9 +546,28 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
 @keyframes garden-wiggle { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
 @keyframes garden-bounce { to { translate: 0 -12%; } }
 @keyframes garden-float { from { transform: translateY(3px); } to { transform: translateY(-10px); opacity: 0.55; } }
+@keyframes garden-treat-pop {
+  0% { transform: translateY(0.4rem) scale(0.4); opacity: 0; }
+  18% { transform: translateY(-0.2rem) scale(1.15); opacity: 1; }
+  70% { transform: translateY(-0.9rem) scale(1); opacity: 1; }
+  100% { transform: translateY(-1.6rem) scale(0.9); opacity: 0; }
+}
+.garden-treat-pop {
+  position: absolute;
+  bottom: 85%;
+  left: 50%;
+  width: clamp(1.4rem, 5cqw, 2.1rem);
+  translate: -50% 0;
+  pointer-events: none;
+  animation: garden-treat-pop 1.3s ease-out forwards;
+}
+.garden-walker:not([data-action="sleep"]) .garden-animal[data-treated="true"] > .animal-sprite {
+  animation: garden-bounce 200ms ease-in-out 6 alternate;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .garden-animal[data-happy="true"] > .animal-sprite,
+  .garden-animal[data-treated="true"] > .animal-sprite, .garden-treat-pop,
   .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts,
   .garden-food, .garden-food-crumbs, .garden-fountain-spray,
   .garden-walker[data-action="sleep"] .animal-sprite, .garden-sleep-mark,

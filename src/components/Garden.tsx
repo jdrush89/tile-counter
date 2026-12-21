@@ -8,8 +8,8 @@ import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, s
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
-import { abilities, petKey, SHOP, STAT_LABELS, TREATS, type GameAction, type GardenProgress, type Training } from '@/lib/garden-game'
-import { GardenAwards, GardenGames } from './GardenGames'
+import { abilities, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
+import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
@@ -17,6 +17,8 @@ import './Garden.css'
 export type GardenRestPose = 'sit' | 'sleep'
 export type RenderAnimal = (animalId: number, phase: number, pose?: GardenRestPose, paletteId?: number) => ReactNode
 const RUB_GRACE_MS = 180
+type GardenTool = 'rub' | 'feed' | Treat
+type GardenTreated = { id: string; item: Treat; at: number }
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
 
 function GardenEggStats({ egg, now, onClose }: { egg: GardenBrood; now: number; onClose: () => void }) {
@@ -136,11 +138,12 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnimal }: {
   state: GardenPet
   motion: GardenActivity
   now: number
   happy: boolean
+  treat?: GardenTreated
   inspected: boolean
   renderAnimal: RenderAnimal
 }) {
@@ -162,7 +165,7 @@ function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
       '--jump': getGardenJump(motion),
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
     } as CSSProperties}>
-      <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} role="button"
+      <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} data-treated={Boolean(treat)} role="button"
         tabIndex={0} data-name-target={id} data-inspected={inspected}
         aria-pressed={inspected}
         aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}`}>
@@ -174,6 +177,7 @@ function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
       )}
       {isGardenSpeaking(motion) && <span className="garden-speech">{getGardenNoise(state.animalId)}</span>}
       {action === 'sleep' && <span className="garden-sleep-mark" aria-hidden="true">Z<span>z</span></span>}
+      {treat && <span key={treat.at} className="garden-treat-pop" aria-hidden="true"><TreatIcon item={treat.item} /></span>}
       {happy && (
         <div className="garden-hearts" aria-hidden="true">
           <Heart weight="fill" /><Heart weight="fill" /><Heart weight="fill" />
@@ -183,13 +187,14 @@ function GardenAnimal({ state, motion, now, happy, inspected, renderAnimal }: {
   )
 }
 
-function GardenResidents({ pets, entering, now, time, holding, happy, inspected, feeding, onEat, renderAnimal }: {
+function GardenResidents({ pets, entering, now, time, holding, happy, treated, inspected, feeding, onEat, renderAnimal }: {
   pets: readonly { id: string; pet: GardenPet }[]
   entering?: string
   now: number
   time: ReturnType<typeof getGardenTime>
   holding?: string
   happy?: string
+  treated?: GardenTreated
   inspected?: string
   feeding: boolean
   onEat: (ids: readonly string[], field: GardenCare, at: number) => void
@@ -279,7 +284,8 @@ function GardenResidents({ pets, entering, now, time, holding, happy, inspected,
         const resident = pets[index]
         if (resident?.id !== activity.id) return null
         return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
-          happy={happy === activity.id} inspected={inspected === activity.id} renderAnimal={renderAnimal} />
+          happy={happy === activity.id} treat={treated?.id === activity.id ? treated : undefined}
+          inspected={inspected === activity.id} renderAnimal={renderAnimal} />
       })}
     </div>
   )
@@ -305,9 +311,14 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   renderAnimal: RenderAnimal
 }) {
   const [eggs] = useState(() => drawGardenEggs(GARDEN_ANIMALS))
-  const [tool, setTool] = useState<'rub' | 'feed'>()
+  const [tool, setTool] = useState<GardenTool>()
+  const treat = isTreat(tool) ? tool : undefined
   const rubMode = tool === 'rub'
   const feedMode = tool === 'feed' && state?.kind === 'pet'
+  const panning = !tool || treat !== undefined
+  const [hint, setHint] = useState('')
+  const [debug, setDebug] = useState(false)
+  const [treated, setTreated] = useState<GardenTreated>()
   const scene = useRef<HTMLDivElement>(null)
   const [camera, setCamera] = useState({ left: 0, zoom: 1 })
   const [dragging, setDragging] = useState(false)
@@ -329,6 +340,16 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     }
     viewport.addEventListener('wheel', zoomAtPointer, { passive: false })
     return () => viewport.removeEventListener('wheel', zoomAtPointer)
+  }, [])
+  useEffect(() => {
+    const enable = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'n' || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
+      const { target } = event
+      if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
+      setDebug(true)
+    }
+    window.addEventListener('keydown', enable)
+    return () => window.removeEventListener('keydown', enable)
   }, [])
   const [hatchProgress, setHatchProgress] = useState(0)
   const [warm, setWarm] = useState(false)
@@ -381,6 +402,22 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()))
     return () => window.clearTimeout(timer)
   }, [progressData, now])
+
+  useEffect(() => {
+    if (treat && !progressData.stock[treat]) setTool(undefined)
+  }, [treat, progressData.stock])
+
+  useEffect(() => {
+    if (!hint) return
+    const timer = window.setTimeout(() => setHint(''), 4500)
+    return () => window.clearTimeout(timer)
+  }, [hint])
+
+  useEffect(() => {
+    if (!treated) return
+    const timer = window.setTimeout(() => setTreated(undefined), 1500)
+    return () => window.clearTimeout(timer)
+  }, [treated])
 
   useEffect(() => {
     if (kind !== 'pet') return
@@ -496,14 +533,33 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     setHoldingPet(undefined)
   }
 
-  function selectTool(next: 'rub' | 'feed') {
+  function selectTool(next: GardenTool) {
     setTool(tool === next ? undefined : next)
+    setHint('')
     if (!selectedEgg) setInspectedPet(undefined)
     gesture.current = null
     setHoldingPet(undefined)
     setWarm(false)
     setHappyPet(undefined)
     lastActive.current = null
+  }
+
+  function giveTreatTo(item: Treat, id: string) {
+    const resident = pets.find(entry => entry.id === id)
+    if (state?.kind !== 'pet' || !resident) return
+    const who = resident.pet.name ?? GARDEN_ANIMALS.find(animal => animal.id === resident.pet.animalId)?.name
+    const { name, stats } = SHOP[item]
+    const at = Date.now()
+    const given = giveTreat(progressData, petKey(state, id), item, at, crypto.randomUUID())
+    if ('refused' in given) {
+      setHint(given.refused === 'active' ? `${who} is still enjoying ${name}.` : `You’re out of ${name}.`)
+      return
+    }
+    setNow(at)
+    recordEvent(given.event)
+    setTreated({ id, item, at })
+    const last = progressData.stock[item] <= 1 ? ' That was your last one.' : ''
+    setHint(`${who} enjoyed ${name}! +${TREAT_BONUS} ${stats.map(stat => STAT_LABELS[stat]).join(', ')} for ${TREAT_MS / 60_000} min.${last}`)
   }
 
   function admitVisitor() {
@@ -546,7 +602,13 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   }
 
   function inspectTarget(id: string | undefined) {
-    if (!tool || incubating.some(egg => egg.id === id)) setInspectedPet(id)
+    const isEgg = incubating.some(egg => egg.id === id)
+    if (treat && id && !isEgg) {
+      if (id === 'visitor') setHint(`${visitor?.name ?? 'The visitor'} isn’t in your garden yet. Let them in to share a treat.`)
+      else giveTreatTo(treat, id)
+      return
+    }
+    if (!tool || isEgg) setInspectedPet(id)
   }
 
   function endDrag(event: PointerEvent<HTMLDivElement>) {
@@ -558,29 +620,30 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   return (
     <main className="garden-page" aria-label="Garden">
         <header className="garden-header">
-          <div className="garden-header-main">
-            <Button ref={backButton} type="button" variant="outline" className="garden-back" onClick={onClose}>
-              <ArrowLeft weight="bold" /> Tallies
-            </Button>
-            {(unnamed || visitor) && <div className="garden-prompts">
-              {unnamed && (
-                <form className="garden-name-form" onSubmit={nameHatchling}>
-                  <label htmlFor="garden-pet-name">Name your {unnamedSpecies}</label>
-                  <Input ref={nameInput} id="garden-pet-name" value={petName} maxLength={MAX_GARDEN_NAME_LENGTH}
-                    aria-invalid={Boolean(nameError)} aria-describedby={nameError ? 'garden-name-error' : undefined}
-                    onChange={event => { setPetName(event.target.value); setNameError(undefined) }} />
-                  <Button type="submit" size="sm">Save name</Button>
-                  {nameError && <p id="garden-name-error" role="alert">{nameError}</p>}
-                </form>
-              )}
-              {visitor && (
-                <div className="garden-visitor-offer">
-                  <p>{visitor.name}, a wild {visitorName}, is at the left gate.</p>
-                  <Button type="button" size="sm" onClick={admitVisitor}>Let in {visitor.name}</Button>
-                </div>
-              )}
-            </div>}
-          </div>
+          <Button ref={backButton} type="button" variant="outline" className="garden-back" onClick={onClose}>
+            <ArrowLeft weight="bold" /> Tallies
+          </Button>
+          <GardenMenu garden={state?.kind === 'pet' ? state : undefined} now={now} debug={debug}
+            progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
+            onOpen={() => { setTool(undefined); setHint(''); setInspectedPet(undefined); setNow(Date.now()) }} />
+          {(unnamed || visitor) && <div className="garden-prompts">
+            {unnamed && (
+              <form className="garden-name-form" onSubmit={nameHatchling}>
+                <label htmlFor="garden-pet-name">Name your {unnamedSpecies}</label>
+                <Input ref={nameInput} id="garden-pet-name" value={petName} maxLength={MAX_GARDEN_NAME_LENGTH}
+                  aria-invalid={Boolean(nameError)} aria-describedby={nameError ? 'garden-name-error' : undefined}
+                  onChange={event => { setPetName(event.target.value); setNameError(undefined) }} />
+                <Button type="submit" size="sm">Save name</Button>
+                {nameError && <p id="garden-name-error" role="alert">{nameError}</p>}
+              </form>
+            )}
+            {visitor && (
+              <div className="garden-visitor-offer">
+                <p>{visitor.name}, a wild {visitorName}, is at the left gate.</p>
+                <Button type="button" size="sm" onClick={admitVisitor}>Let in {visitor.name}</Button>
+              </div>
+            )}
+          </div>}
           {selectedEgg && <GardenEggStats egg={selectedEgg} now={now} onClose={() => setInspectedPet(undefined)} />}
           {selectedPet && state?.kind === 'pet' && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
             training={inspectedPet ? progressData.training.get(petKey(state, inspectedPet)) : undefined}
@@ -592,7 +655,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return
             ignoreClick.current = false
-            if (!tool) drag.current = { pointer: event.pointerId, x: event.clientX, left: camera.left, moved: false }
+            if (panning) drag.current = { pointer: event.pointerId, x: event.clientX, left: camera.left, moved: false }
           }}
           onPointerMove={event => {
             const current = drag.current
@@ -632,7 +695,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           }}
           onKeyDown={event => {
             if (event.target === event.currentTarget && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-              if (tool) return
+              if (!panning) return
               event.preventDefault()
               const direction = event.key === 'ArrowRight' ? 1 : -1
               setCamera(({ zoom, left }) => ({ zoom, left: clampGardenLeft(left + direction * 0.5 / zoom, zoom) }))
@@ -697,7 +760,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                 if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
               <GardenResidents pets={pets} entering={admittedPet} now={now} time={time} holding={holdingPet} happy={happyPet}
-                inspected={inspectedPet} feeding={feedMode} onEat={recordCare} renderAnimal={renderAnimal} />
+                treated={treated} inspected={inspectedPet} feeding={feedMode} onEat={recordCare} renderAnimal={renderAnimal} />
               {incubating.map((egg, index) => (
                 <div className="garden-nest" key={egg.id} style={{
                   '--nest-left': `${58 + (index % 5) * 7}cqw`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,
@@ -721,6 +784,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         </div>
 
         <footer className="garden-actions">
+          <p className="garden-hint" role="status">{hint || (treat ? `Tap an animal to give it ${SHOP[treat].name}.` : '')}</p>
           <div className="garden-hotbar" role="group" aria-label="Garden actions">
             <button ref={rubButton} type="button" className="garden-slot" disabled={!state} aria-pressed={rubMode}
               onClick={() => selectTool('rub')}>
@@ -730,9 +794,15 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
               onClick={() => selectTool('feed')}>
               <img src={foodBag} alt="" /> <span>Feed</span>
             </button>
-            <GardenGames garden={state?.kind === 'pet' ? state : undefined} now={now}
-              progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
-              onOpen={() => { setTool(undefined); setInspectedPet(undefined); setNow(Date.now()) }} />
+            {TREATS.map(item => (
+              <button key={item} type="button" className="garden-slot garden-treat-slot" aria-pressed={treat === item}
+                disabled={state?.kind !== 'pet' || !progressData.stock[item]}
+                aria-label={`${SHOP[item].name}, ${progressData.stock[item]} owned`} onClick={() => selectTool(item)}>
+                <TreatIcon item={item} /> <span>{SHOP[item].short}</span>
+                <span className="garden-slot-count" aria-hidden="true">{progressData.stock[item]}</span>
+              </button>
+            ))}
+            {Array.from({ length: 2 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>

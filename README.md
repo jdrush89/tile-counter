@@ -64,9 +64,11 @@ The card also shows power, resilience, stamina, senses, intellect, charm, and th
 
 ### Shop and daily competitions
 
-Select **Shop** to buy treats or permanent decorations. Choose a resident and select **Use** to consume a treat. It adds five points to its listed stats for 30 real minutes, including during competitions. The same treat cannot stack. Benches and arches appear in the meadow and animals can walk through them.
+The top-right corner of the Garden shows your coin balance with **Shop** and **Compete** buttons. Selecting the balance also opens the shop.
 
-Select **Compete** to choose a resident and watch four animals race, swim, climb, or spar. One random sport is available each local calendar day, always different from yesterday. The entire Garden gets one entry. The result is saved at entry, so leaving early or refreshing shows the same result. Every place pays coins and awards XP for three sport-specific abilities. Winning displays a trophy in the Garden and advances just that animal in that sport through Bronze, Silver, Gold, Platinum, and Diamond, with tougher rivals at each tier.
+In the shop you buy treats or permanent decorations without choosing an animal. Each treat type gets its own slot in the bottom action bar with a badge for how many you own. Select a treat slot, then click or tap an animal to give it the treat; you can still drag to scroll while one is selected. A treat adds five points to its listed stats for 30 real minutes, including during competitions, and the same treat cannot stack on one animal. Benches and arches appear in the meadow and animals can walk through them.
+
+Select **Compete** to choose a resident and watch four animals race, swim, climb, or fight. Fighting happens in a boxing ring: all four animals are in the ring at once and trade jabs, slams, and haymakers until three have been knocked out over the ropes and one is left standing. Select **Skip** to jump to the result. One random sport is available each local calendar day, always different from yesterday. The entire Garden gets one entry. The result is saved at entry, so leaving early or refreshing shows the same result. Every place pays coins and awards XP for three sport-specific abilities. Winning displays a trophy in the Garden and advances just that animal in that sport through Bronze, Silver, Gold, Platinum, and Diamond, with tougher rivals at each tier.
 
 Coins, purchases, boosts and competition results save on the guest device or sync with the signed-in account. If two offline devices play the same day, the first counting reward and first competition entry count. Purchases are applied in time order up to the available balance.
 
