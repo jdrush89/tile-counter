@@ -132,12 +132,12 @@
 }
 .garden-ground {
   position: absolute;
-  inset: auto 0 0;
-  height: var(--garden-ground-height);
+  inset: calc(100% - var(--garden-ground-height)) 0 auto;
+  height: calc(var(--garden-ground-height) / min(1, var(--garden-zoom)));
   border-top: 3px solid oklch(0.48 0.14 137);
   background: linear-gradient(oklch(0.75 0.16 137), oklch(0.64 0.14 138) 45%, oklch(0.5 0.09 125));
 }
-.garden-plants { display: block; width: 100%; height: min(100%, 8rem); }
+.garden-plants { display: block; width: 100%; height: min(calc(var(--garden-ground-height) - 3px), 8rem); }
 .garden-grass, .garden-stems, .garden-flowers { fill: none; stroke-linecap: round; }
 .garden-grass { stroke: oklch(0.5 0.13 139); stroke-width: 3; }
 .garden-stems { stroke: oklch(0.41 0.13 145); stroke-width: 2.5; }
