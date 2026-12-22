@@ -10,8 +10,10 @@ export interface Frame {
 }
 
 // One tile of scenery, repeated along the screen and shifted by a fraction of the camera's travel.
-export function Strip({ viewBox, meters, factor, frame, edge = 'top', offset = 0, vertical = false, across: wide, children }: {
-  viewBox: string; meters: number; factor: number; frame: Frame; edge?: 'top' | 'bottom'; offset?: number; vertical?: boolean; across?: number; children: ReactNode
+export function Strip({ viewBox, meters, factor, frame, edge = 'top', offset = 0, vertical = false, across: wide, backdrop, children }: {
+  viewBox: string; meters: number; factor: number; frame: Frame; edge?: 'top' | 'bottom'; offset?: number; vertical?: boolean; across?: number
+  // Shows through the hairline gap that can open between two tiles when their size is not a whole number of pixels.
+  backdrop?: string; children: ReactNode
 }) {
   const [, , w, h] = viewBox.split(' ').map(Number)
   const size = meters * frame.unit
@@ -19,7 +21,7 @@ export function Strip({ viewBox, meters, factor, frame, edge = 'top', offset = 0
   const shift = ((frame.cam * factor * frame.unit) % size + size) % size
   const count = Math.ceil((vertical ? frame.height : frame.width) / size) + 1
   return <div className="race-strip" data-vertical={vertical || undefined}
-    style={vertical ? { left: offset, width: across, height: size * count, bottom: 0, translate: `0 ${dp(shift)}px` }
+    style={vertical ? { left: offset, width: across, height: size * count, bottom: 0, translate: `0 ${dp(shift)}px`, background: backdrop }
       : { [edge]: offset, height: across, width: size * count, translate: `${dp(-shift)}px 0` }}>
     {Array.from({ length: count }, (_, index) =>
       <svg key={index} viewBox={viewBox} preserveAspectRatio="none" style={vertical ? { height: size, width: across } : { width: size, height: across }}>{children}</svg>)}
@@ -110,8 +112,8 @@ export interface ArtState {
   // Milliseconds since the animal reached the obstacle, negative before it, and whether it was hit.
   age: number
   hit: boolean
-  // How far a following swarm has pulled away from its home, in 0-1.
-  follow?: number
+  // How far a school of fish has scattered, in 0-1. Many animals pass the same school, so it is worked out from all of them.
+  scatter?: number
 }
 
 export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind; state: ArtState; width: number; height: number }) {
@@ -165,7 +167,7 @@ export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind
       <circle cx="21" cy="19" r="2.1" fill="#d2364b" /><circle cx="41" cy="16" r="2.1" fill="#d2364b" /><circle cx="29" cy="23" r="2" fill="#d2364b" />
     </>}
     {kind === 'bees' && <Bees time={time} />}
-    {kind === 'fish' && <Fish time={time} scatter={hit ? Math.min(1, Math.max(0, age) / 450) : 0} />}
+    {kind === 'fish' && <Fish time={time} scatter={state.scatter ?? (hit ? Math.min(1, Math.max(0, age) / 450) : 0)} />}
     {kind === 'whirlpool' && <Whirl time={time} />}
     {kind === 'drift' && <>
       <ellipse cx="34" cy="34.5" rx="33" ry="1.6" fill="#7a8fb0" opacity=".25" />
@@ -175,9 +177,8 @@ export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind
   </svg>
 }
 
-// A shark faces left, towards the swimmers. It opens wide and lunges as the animal reaches it.
-export function SharkArt({ time, age, hit, width, height }: { time: number; age: number; hit: boolean; width: number; height: number }) {
-  const bite = Math.max(0, Math.min(1, 1 - Math.abs(age + 120) / 380))
+// A shark faces left, towards the swimmers. It opens wide and lunges as each animal reaches it, and snaps hard when one runs into it.
+export function SharkArt({ time, bite, snap, width, height }: { time: number; bite: number; snap: boolean; width: number; height: number }) {
   const wag = Math.sin(time / 170) * 9
   return <svg className="race-art" data-kind="shark" viewBox="0 0 92 44" style={{ width, height }} aria-hidden="true">
     <g transform={`rotate(${dp(wag)} 84 22)`}>
@@ -194,7 +195,7 @@ export function SharkArt({ time, age, hit, width, height }: { time: number; age:
     <path d="M3 24Q10 22 22 22" stroke="#1b2e3e" strokeWidth="1.5" fill="none" strokeLinecap="round" />
     <circle cx="14" cy="16.5" r="2.2" fill="#12212d" /><circle cx="14.6" cy="15.8" r=".7" fill="#fff" />
     <path d="M30 14l1.6 7M34 14l1.6 7M38 14l1.6 7" stroke="#47627a" strokeWidth="1" strokeLinecap="round" />
-    {hit && age > 0 && age < 160 && <path d="M0 24l9-4M0 20l8-2" stroke="#fff" strokeWidth="1.4" />}
+    {snap && <path d="M0 24l9-4M0 20l8-2" stroke="#fff" strokeWidth="1.4" />}
   </svg>
 }
 
