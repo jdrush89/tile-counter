@@ -16,8 +16,8 @@ import './GardenGames.css'
 
 const PITCH: Record<Sport, string> = {
   Racing: 'race across a field of logs, hurdles, bees and thorn bushes',
-  Swimming: 'swim through an underwater cave past fish, sharks and whirlpools',
-  Climbing: 'scale a mountain through rockslides, snowfall and drifts',
+  Swimming: 'swim through an underwater cave together, dodging fish, sharks and whirlpools',
+  Climbing: 'scale a mountain together, dodging rockslides, snowfall and drifts',
   Fighting: 'brawl in the ring until only one is left standing',
 }
 

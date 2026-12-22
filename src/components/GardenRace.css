@@ -106,24 +106,6 @@
   overflow: hidden;
 }
 
-.race-rope {
-  position: absolute;
-  left: 0;
-  right: 0;
-  opacity: 0.6;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #ff6b6b 50%, #fff 50%) var(--shift) 0 / calc(var(--u) * 1.6) 100%;
-}
-.race-rope[data-vertical] {
-  top: 0;
-  bottom: 0;
-  right: auto;
-  opacity: 1;
-  border-radius: 0;
-  background: linear-gradient(0deg, #f0e2bd 62%, #a98f5c 62%) 0 var(--shift) / 100% calc(var(--u) * 0.6);
-  box-shadow: 1px 0 2px #0005;
-}
-
 .race-altitude {
   position: absolute;
   left: 0;
@@ -154,13 +136,6 @@
   top: 0;
   bottom: 0;
   box-shadow: 0 0 0 3px #3b332e, inset 8px 0 14px #0000003d, inset -8px 0 14px #0000003d;
-}
-.race-seam {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: #0000002e;
 }
 .race-ridge {
   position: absolute;
