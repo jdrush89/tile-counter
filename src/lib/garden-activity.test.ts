@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { COURTING_GAP, courtGardenPets, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
+import { COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
 
 const unpaused = new Set<string>()
 
@@ -83,4 +83,21 @@ test('animals walk over to a seat, stop on it, and sit down', () => {
   assert.equal(pet.seeking, undefined)
   const [stays] = stepGardenActivity([pet], 1, unpaused, false, () => 0.99, seats)
   assert.equal(stays.x, 0.5)
+})
+
+test('fliers take off instead of hopping, cruise high, turn back at the edge, and land', () => {
+  const resting = { ...startGardenActivity('bird', 0, true), x: 0.5, action: 'look' as const, elapsed: 2, duration: 2 }
+  const [hop] = stepGardenActivity([resting], 0.01, unpaused, false, () => 0.95)
+  assert.equal(hop.action, 'jump')
+  const [flight] = stepGardenActivity([{ ...resting, flies: true }], 0.01, unpaused, false, () => 0.95)
+  assert.equal(flight.action, 'fly')
+  assert.equal(getGardenFlight(flight), 0)
+  const [cruising] = stepGardenActivity([flight], flight.duration / 2, unpaused, false)
+  assert.equal(getGardenFlight(cruising), flight.altitude)
+  assert.ok(flight.altitude! >= 0.5)
+  const [turned] = stepGardenActivity([{ ...cruising, x: 0.999, facing: 1 }], 0.1, unpaused, false)
+  assert.equal(turned.action, 'fly')
+  assert.equal(turned.facing, -1)
+  const [landing] = stepGardenActivity([turned], turned.duration, unpaused, false, () => 0)
+  assert.equal(getGardenFlight(landing), 0)
 })

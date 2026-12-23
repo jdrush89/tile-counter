@@ -1,4 +1,4 @@
-type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'talk' | 'eat' | 'sleep'
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'fly' | 'talk' | 'eat' | 'sleep'
 
 export type GardenActivity = {
   id: string
@@ -14,15 +14,21 @@ export type GardenActivity = {
   foodId?: number
   // A seat this animal is walking over to.
   seeking?: number
+  // Fliers take off instead of running or hopping, cruising at a share of the sky's height.
+  flies?: boolean
+  altitude?: number
 }
 
 const WALK_SPEED = 0.11
 const RUN_SPEED = 0.28
+const FLY_SPEED = 0.13
+// The share of a flight spent climbing, and again descending.
+const TAKEOFF = 0.22
 const CHAT_DISTANCE = 0.27
 const CHAT_DURATION = 2.2
 export const COURTING_GAP = 0.025
 const DURATIONS = {
-  walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85],
+  walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85], fly: [4, 7],
 } as const
 const ACTIONS = ['walk', 'walk', 'walk', 'look', 'look', 'sit', 'sit', 'run', 'jump'] as const
 const SEEK_CHANCE = 0.14
@@ -30,6 +36,12 @@ const SEAT_SIT_CHANCE = 0.55
 const SEAT_SIT = [4.5, 8] as const
 
 type Seat = { position: number; reach: number }
+// Sprite IDs of animals that fly around the Garden.
+const FLIERS = new Set([3])
+
+export function canGardenFly(animalId: number) {
+  return FLIERS.has(animalId)
+}
 
 // Indexed by the shared animal sprite ID, not picker order.
 const NOISES = [
@@ -51,6 +63,14 @@ export function startGardenActivity(id: string, index: number, entering: boolean
 
 export function getGardenJump(pet: GardenActivity) {
   return pet.action === 'jump' ? Math.sin(Math.PI * pet.elapsed / pet.duration) : 0
+}
+
+// How high a flier is, from 0 on the ground to 1 at the top of the sky.
+export function getGardenFlight(pet: GardenActivity) {
+  if (pet.action !== 'fly') return 0
+  const ease = (t: number) => { const k = Math.max(0, Math.min(1, t / TAKEOFF)); return k * k * (3 - 2 * k) }
+  const t = pet.elapsed / pet.duration
+  return (pet.altitude ?? 1) * ease(t) * ease(1 - t)
 }
 
 export function isGardenSpeaking(pet: GardenActivity) {
@@ -79,9 +99,13 @@ export function stepGardenActivity(
     }
     if (paused.has(pet.id) || pet.action === 'sleep') return pet
     const elapsed = Math.min(pet.duration, pet.elapsed + dt)
-    const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
+    const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED
+      : pet.action === 'fly' ? FLY_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
     let x = Math.max(0, Math.min(1, pet.x + speed * (elapsed - pet.elapsed) * pet.facing))
-    const turning = !reduced && pet.action === 'look' && pet.elapsed < pet.duration / 2 && elapsed >= pet.duration / 2
+    const flying = pet.action === 'fly'
+    // Fliers turn back at the edge of the Garden instead of landing there.
+    const turning = !reduced && (pet.action === 'look' && pet.elapsed < pet.duration / 2 && elapsed >= pet.duration / 2
+      || flying && (pet.facing === 1 ? x === 1 : x === 0))
     const walkingOrRunning = pet.action === 'walk' || pet.action === 'run'
     const arrived = pet.action === 'walk' && pet.seeking !== undefined && (x - pet.seeking) * pet.facing >= 0
     if (arrived) x = pet.seeking!
@@ -90,7 +114,7 @@ export function stepGardenActivity(
       ...pet, x, elapsed: reachedEdge || arrived ? pet.duration : elapsed,
       chatCooldown: Math.max(0, pet.chatCooldown - dt),
       facing: turning ? pet.facing === 1 ? -1 as const : 1 as const : pet.facing,
-      stride: pet.stride + (walkingOrRunning ? Math.abs(x - pet.x) * 64 : 0),
+      stride: pet.stride + (walkingOrRunning || flying ? Math.abs(x - pet.x) * 64 : 0),
     }
   })
 
@@ -126,11 +150,13 @@ export function stepGardenActivity(
       }
     }
     const choices = reduced ? ['look', 'sit'] as const : ACTIONS
-    const action = pet.action === 'talk' ? 'look' : choices[Math.floor(random() * choices.length)]
+    const picked = pet.action === 'talk' ? 'look' : choices[Math.floor(random() * choices.length)]
+    const action = pet.flies && (picked === 'run' || picked === 'jump') ? 'fly' : picked
     const [min, max] = DURATIONS[action]
-    const moving = action === 'walk' || action === 'run' || action === 'jump'
+    const moving = action === 'walk' || action === 'run' || action === 'jump' || action === 'fly'
     const facing = moving ? pet.x <= 0.06 ? 1 : pet.x >= 0.94 ? -1 : random() < 0.7 ? pet.facing : pet.facing === 1 ? -1 : 1 : pet.facing
     next[i] = { ...pet, action, facing, elapsed: 0, duration: min + random() * (max - min), partner: undefined, seeking: undefined }
+    if (action === 'fly') next[i].altitude = 0.5 + random() * 0.5
   }
   return next
 }
