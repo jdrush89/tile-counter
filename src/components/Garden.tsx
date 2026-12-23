@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { ArrowLeft, HandPalm, Heart, X } from '@phosphor-icons/react'
+import { ArrowLeft, HandGrabbing, HandPalm, Heart, X } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
-import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
+import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
+import { courtGardenPets, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
+import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
-import { abilities, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
+import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
 import foodBag from './garden-food.svg'
@@ -18,7 +19,7 @@ import './Garden.css'
 export type GardenRestPose = 'sit' | 'sleep'
 export type RenderAnimal = (animalId: number, phase: number, pose?: GardenRestPose, paletteId?: number) => ReactNode
 const RUB_GRACE_MS = 180
-type GardenTool = 'rub' | 'feed' | Treat
+type GardenTool = 'rub' | 'feed' | 'grab' | Treat
 type GardenTreated = { id: string; item: Treat; at: number }
 type GardenChange = GardenState | ((previous: GardenState | undefined) => GardenState | undefined)
 
@@ -36,8 +37,9 @@ function GardenEggStats({ egg, now, onClose }: { egg: GardenBrood; now: number; 
   )
 }
 
-function GardenStats({ pet, now, visitor, starterHatchedAt, training, onClose }: {
+function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, onClose }: {
   training?: Training
+  inLove: boolean
   pet: GardenPet & { visitDay?: number }; now: number; visitor: boolean; starterHatchedAt: number; onClose: () => void
 }) {
   const species = GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name
@@ -58,6 +60,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, onClose }:
         <div><dt>Sleep schedule</dt><dd>{isGardenNocturnal(pet.animalId) ? 'Nocturnal' : 'Diurnal'}</dd></div>
         <div><dt>Gender</dt><dd>{gender === 'female' ? '♀ Female' : '♂ Male'}</dd></div>
         <div><dt>Age</dt><dd>{age === 0 ? 'Under an hour' : `${age} ${ageUnit}${age === 1 ? '' : 's'}`}</dd></div>
+        {inLove && <div><dt>Mood</dt><dd>♥ In love</dd></div>}
       </dl>
       <label>Happiness <meter min={0} max={100} value={happiness} /></label>
       <label>Hunger <meter min={0} max={100} value={hunger} aria-valuetext={`${hunger}% fed`} /></label>
@@ -88,15 +91,28 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, onClose }:
 const GARDEN_WIDTH = 2.5 // In viewport widths.
 const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
 
+function gardenPetName(pet: GardenPet | undefined) {
+  return pet?.name ?? GARDEN_ANIMALS.find(animal => animal.id === pet?.animalId)?.name ?? 'Your animal'
+}
+
 function clampGardenLeft(left: number, zoom: number) {
   return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
 }
 
-function fountainRiseAt(residents: HTMLDivElement | null) {
+type GardenTrack = {
+  // Where the walking track starts and how wide it is, and the ground line, in the garden's unscaled pixels.
+  edge: number
+  width: number
+  ground: number
+  rise: (position: number) => number
+}
+
+function measureGardenTrack(residents: HTMLDivElement | null): GardenTrack | undefined {
   const scene = residents?.closest<HTMLElement>('.garden-scene')
   const fountain = scene?.querySelector<SVGSVGElement>('.garden-fountain')
   const gate = scene?.querySelector<HTMLElement>('.garden-gate')
-  if (!residents || !scene || !fountain || !gate || !residents.clientWidth) return () => 0
+  const ground = scene?.querySelector<HTMLElement>('.garden-ground')
+  if (!residents || !scene || !fountain || !gate || !ground || !residents.clientWidth) return
 
   const areaRect = residents.getBoundingClientRect()
   const fountainRect = fountain.getBoundingClientRect()
@@ -107,17 +123,36 @@ function fountainRiseAt(residents: HTMLDivElement | null) {
   const fountainLeft = (fountainRect.left - areaRect.left) / scale
   const center = fountainLeft + fountain.clientWidth / 2
   const trackWidth = (center - leftEdge) / 0.43
-  if (trackWidth <= 0 || !scale) return () => 0
+  if (trackWidth <= 0 || !scale) return
   const centerPosition = (center - leftEdge) / trackWidth
   const halfWidth = fountain.clientWidth / (2 * trackWidth)
-  return (position: number) => {
-    const offset = Math.abs(position - centerPosition) / halfWidth
-    return offset <= 0.235
-      ? fountain.clientWidth * (48 / 180)
-      : offset <= 0.456
-        ? fountain.clientWidth * (18 / 180)
-        : 0
+  return {
+    edge: leftEdge,
+    width: trackWidth,
+    ground: ground.offsetTop,
+    rise: position => {
+      const offset = Math.abs(position - centerPosition) / halfWidth
+      return offset <= 0.235
+        ? fountain.clientWidth * (48 / 180)
+        : offset <= 0.456
+          ? fountain.clientWidth * (18 / 180)
+          : 0
+    },
   }
+}
+
+// Where the next egg's nest sits along the walking track.
+function nestPosition(residents: HTMLDivElement | null) {
+  const track = measureGardenTrack(residents)
+  if (!residents || !track) return 0.25
+  const nestCenter = residents.clientWidth / GARDEN_WIDTH * 0.58 + 24
+  return Math.max(0, Math.min(1, (nestCenter - track.edge) / track.width))
+}
+
+function toGardenPoint(residents: HTMLElement, clientX: number, clientY: number) {
+  const rect = residents.getBoundingClientRect()
+  const scale = rect.width / residents.clientWidth || 1
+  return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale }
 }
 
 function GardenSky() {
@@ -145,6 +180,17 @@ function GardenLandscape() {
           <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
+      <div className="garden-gate-arch">
+        <span className="garden-arch-ring" />
+        <svg className="garden-arch-ivy" viewBox="0 0 100 50" overflow="visible">
+          <path className="garden-arch-vine" d="M11 50C9 28 22 9 43 6c17-3 37 6 44 22 4 9 3 17 3 22M11 50c-3 9 1 18-2 27M90 47c3 7 0 14 2 21" />
+          {[[11, 40, -80], [12, 28, -60], [19, 17, -40], [29, 9, -20], [42, 5, 0], [55, 6, 15], [67, 10, 35],
+            [78, 18, 55], [85, 29, 70], [89, 40, 85], [10, 60, -95], [9, 72, -80], [91, 58, 95]].map(([x, y, turn]) => (
+            <path key={`${x}-${y}`} className="garden-arch-leaf" transform={`translate(${x} ${y}) rotate(${turn})`}
+              d="M0 0c-4-1-6-4-5-7 2 0 4 1 5 3 1-2 3-3 5-3 1 3-1 6-5 7Z" />
+          ))}
+        </svg>
+      </div>
       <div className="garden-gate" />
       <svg className="garden-fountain" viewBox="0 0 180 130">
         <path className="garden-fountain-spray" d="M90 76V20M89 36Q64 10 46 57M91 36q25-26 43 21M89 40Q47 20 32 94m59-54q42-20 57 54" />
@@ -167,13 +213,15 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnimal, fountainRise }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, fountainRise }: {
   state: GardenPet
   motion: GardenActivity
   now: number
   happy: boolean
   treat?: GardenTreated
   inspected: boolean
+  inLove: boolean
+  carried?: GardenCarry
   renderAnimal: RenderAnimal
   fountainRise: number
 }) {
@@ -181,25 +229,34 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnima
   const growth = getGardenGrowth(state, now)
   const gender = getGardenGender(state)
   const genderSymbol = gender === 'female' ? '♀' : '♂'
-  const phase = action === 'walk' || action === 'run' ? Math.floor(stride * 4) / 4 : 0
-  const pose = action === 'sit' || action === 'sleep' ? action : undefined
+  // A carried animal's legs flop against the swing.
+  const phase = carried ? Math.round(-carried.angle * facing * 6) / 4
+    : action === 'walk' || action === 'run' ? Math.floor(stride * 4) / 4 : 0
+  const pose = action === 'sleep' ? action : action === 'sit' && !carried ? action : undefined
   const sprite = useMemo(() => renderAnimal(state.animalId, phase, pose, state.paletteId),
     [renderAnimal, state.animalId, state.paletteId, phase, pose])
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
+  const flop = carried ? Math.max(-16, Math.min(16, -carried.spin * 2.5)) : 0
 
   return (
-    <div className="garden-walker" data-action={action} style={{
+    <div className="garden-walker" data-action={action} data-carried={carried?.state} style={{
       '--animal-size': `${growth.width}px`,
       '--position': x,
       '--facing': facing,
       '--jump': getGardenJump(motion),
       '--fountain-rise': `${fountainRise}px`,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
+      ...(carried && {
+        left: `${carried.center.x - carried.width / 2}px`,
+        top: `${carried.center.y - carried.height / 2}px`,
+        rotate: `${carried.angle}rad`,
+        transform: `skewX(${flop}deg)`,
+      }),
     } as CSSProperties}>
       <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} data-treated={Boolean(treat)} role="button"
         tabIndex={0} data-name-target={id} data-inspected={inspected}
         aria-pressed={inspected}
-        aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}`}>
+        aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}${inLove ? ', in love' : ''}`}>
         {sprite}
         {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
       </div>
@@ -208,6 +265,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnima
       )}
       {isGardenSpeaking(motion) && <span className="garden-speech">{getGardenNoise(state.animalId)}</span>}
       {action === 'sleep' && <span className="garden-sleep-mark" aria-hidden="true">Z<span>z</span></span>}
+      {inLove && !happy && <span className="garden-love" aria-hidden="true"><Heart weight="fill" /></span>}
       {treat && <span key={treat.at} className="garden-treat-pop" aria-hidden="true"><TreatIcon item={treat.item} /></span>}
       {happy && (
         <div className="garden-hearts" aria-hidden="true">
@@ -218,16 +276,21 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnima
   )
 }
 
-function GardenResidents({ pets, entering, now, time, holding, happy, treated, inspected, feeding, onEat, renderAnimal }: {
+function GardenResidents({ pets, entering, now, time, holding, happy, celebrating, treated, inspected, feeding, grabbing, lovers, courting, onCourted, onEat, renderAnimal }: {
   pets: readonly { id: string; pet: GardenPet }[]
   entering?: string
   now: number
   time: ReturnType<typeof getGardenTime>
   holding?: string
   happy?: string
+  celebrating: readonly string[]
   treated?: GardenTreated
   inspected?: string
   feeding: boolean
+  grabbing: boolean
+  lovers: ReadonlySet<string>
+  courting?: readonly [string, string]
+  onCourted: () => void
   onEat: (ids: readonly string[], field: GardenCare, at: number) => void
   renderAnimal: RenderAnimal
 }) {
@@ -238,7 +301,14 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
   const [food, setFood] = useState<GardenFood[]>([])
   const foodRef = useRef<GardenFood[]>([])
   const nextFoodId = useRef(0)
-  const fountainRise = fountainRiseAt(area.current)
+  const track = measureGardenTrack(area.current)
+  const fountainRise = track?.rise ?? (() => 0)
+  const [carried, setCarried] = useState<ReadonlyMap<string, GardenCarry>>(new Map())
+  const carries = useRef(new Map<string, GardenCarry>())
+  const grip = useRef<{ pointer: number; x: number; y: number } | null>(null)
+  const [physics, setPhysics] = useState(0)
+  const courtship = useRef({ courting, onCourted, celebrating })
+  useEffect(() => { courtship.current = { courting, onCourted, celebrating } }, [courting, onCourted, celebrating])
 
   function dropFood(event: MouseEvent<HTMLDivElement>) {
     if (!feeding || event.detail === 0 || !foodLayer.current ||
@@ -278,6 +348,13 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
       const paused = new Set(sleeping)
       if (holding) paused.add(holding)
       if (happy) paused.add(happy)
+      const still = new Set(paused)
+      for (const id of carries.current.keys()) {
+        paused.add(id)
+        still.add(id)
+      }
+      const { courting: pair, celebrating: cheering } = courtship.current
+      for (const id of [...(pair ?? []), ...cheering]) paused.add(id)
       const focused = area.current?.querySelector<HTMLElement>('[data-pet-id]:focus-visible')?.dataset.petId
       if (focused) paused.add(focused)
       const halfWidths = new Map<string, number>()
@@ -298,13 +375,107 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
         setFood(fed.food)
       }
       previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches)
+      if (pair && !pair.some(id => still.has(id))) {
+        const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches)
+        previous.current = court.pets
+        if (court.met) courtship.current.onCourted()
+      }
       setMotion(previous.current)
     }, 33)
     return () => window.clearInterval(timer)
   }, [pets, entering, time, holding, happy, onEat])
 
+  useEffect(() => {
+    if (!physics) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0
+    let last = performance.now()
+    const tick = (current: number) => {
+      const dt = Math.min((current - last) / 1000, 1 / 30)
+      last = current
+      const residents = area.current
+      const measured = measureGardenTrack(residents)
+      if (!residents || !measured) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      const { edge, width, ground, rise } = measured
+      for (const [id, carry] of carries.current) {
+        const position = (x: number) => Math.max(0, Math.min(1, (x - edge - carry.width / 2) / Math.max(1, width - carry.width)))
+        if (carry.state === 'held') {
+          const pointer = grip.current
+          if (pointer) carries.current.set(id, holdGardenPet(carry, toGardenPoint(residents, pointer.x, pointer.y), dt, reduced))
+          continue
+        }
+        const next = fallGardenPet(carry, dt, x => ground - rise(position(x)),
+          { left: edge + carry.width / 2, right: edge + width - carry.width / 2 })
+        if (next.state !== 'landed') {
+          carries.current.set(id, next)
+          continue
+        }
+        carries.current.delete(id)
+        const x = position(next.center.x)
+        previous.current = previous.current.map(pet => pet.id !== id ? pet : pet.action === 'sleep' ? { ...pet, x }
+          : { ...pet, x, action: 'look', elapsed: 0, duration: 1.2, partner: undefined })
+        setMotion(previous.current)
+      }
+      setCarried(new Map(carries.current))
+      if (carries.current.size) frame = requestAnimationFrame(tick)
+      else setPhysics(0)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [physics])
+
+  function pickUp(event: PointerEvent<HTMLDivElement>) {
+    const residents = area.current
+    if (!grabbing || !event.isPrimary || event.button !== 0 || grip.current || !residents) return
+    const animal = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-pet-id]') : null
+    const walker = animal?.closest<HTMLElement>('.garden-walker')
+    const id = animal?.dataset.petId
+    if (!walker || !id) return
+    event.stopPropagation()
+    event.preventDefault()
+    residents.setPointerCapture(event.pointerId)
+    grip.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+    const at = toGardenPoint(residents, event.clientX, event.clientY)
+    const rect = walker.getBoundingClientRect()
+    const corner = toGardenPoint(residents, rect.left, rect.top)
+    // A falling animal is caught mid-tumble; otherwise its layout box is upright.
+    const box = carries.current.get(id) ?? {
+      center: { x: corner.x + walker.offsetWidth / 2, y: corner.y + walker.offsetHeight / 2 },
+      width: walker.offsetWidth, height: walker.offsetHeight,
+    }
+    carries.current.set(id, grabGardenPet(id, event.pointerId, at, box))
+    setCarried(new Map(carries.current))
+    setPhysics(Date.now())
+  }
+
+  function moveGrip(event: PointerEvent<HTMLDivElement>) {
+    if (grip.current?.pointer !== event.pointerId) return
+    grip.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  const release = useCallback((pointer?: number) => {
+    if (!grip.current || (pointer !== undefined && grip.current.pointer !== pointer)) return
+    grip.current = null
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    for (const [id, carry] of carries.current) {
+      if (carry.state === 'held') carries.current.set(id, dropGardenPet(carry, reduced))
+    }
+    setCarried(new Map(carries.current))
+  }, [])
+
+  useEffect(() => {
+    if (!grabbing) release()
+  }, [grabbing, release])
+
   return (
-    <div ref={area} className="garden-residents" onClick={dropFood}>
+    <div ref={area} className="garden-residents" onClick={dropFood}
+      data-carrying={[...carried.values()].some(carry => carry.state === 'held')}
+      onPointerDown={pickUp} onPointerMove={moveGrip}
+      onPointerUp={event => release(event.pointerId)} onPointerCancel={event => release(event.pointerId)}
+      onLostPointerCapture={event => release(event.pointerId)}>
       <div ref={foodLayer} className="garden-food-layer" aria-hidden="true">
         {food.map(bag => <img key={bag.id} src={foodBag} alt="" draggable={false} className="garden-food" style={{
           left: `${bag.x * 100}%`,
@@ -316,8 +487,9 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
         const resident = pets[index]
         if (resident?.id !== activity.id) return null
         return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
-          happy={happy === activity.id} treat={treated?.id === activity.id ? treated : undefined}
-          inspected={inspected === activity.id} renderAnimal={renderAnimal} fountainRise={fountainRise(activity.x)} />
+          happy={happy === activity.id || celebrating.includes(activity.id)} treat={treated?.id === activity.id ? treated : undefined}
+          inspected={inspected === activity.id} inLove={lovers.has(activity.id)} carried={carried.get(activity.id)}
+          renderAnimal={renderAnimal} fountainRise={fountainRise(activity.x)} />
       })}
     </div>
   )
@@ -347,7 +519,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const treat = isTreat(tool) ? tool : undefined
   const rubMode = tool === 'rub'
   const feedMode = tool === 'feed' && state?.kind === 'pet'
-  const panning = !tool || treat !== undefined
+  const grabMode = tool === 'grab' && state?.kind === 'pet'
+  const panning = !tool || treat !== undefined || grabMode
   const [hint, setHint] = useState('')
   const [debug, setDebug] = useState(false)
   const [treated, setTreated] = useState<GardenTreated>()
@@ -394,6 +567,11 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const [nameError, setNameError] = useState<string>()
   const [inspectedPet, setInspectedPet] = useState<string>()
   const [laidEgg, setLaidEgg] = useState<string>()
+  const [courting, setCourting] = useState<[string, string]>()
+  const [celebrating, setCelebrating] = useState<readonly string[]>([])
+  const mated = useRef(false)
+  const latestProgress = useRef(progressData)
+  const latestRecord = useRef(recordEvent)
   const gesture = useRef<RubGesture | null>(null)
   const lastActive = useRef<{ petId: string; at: number } | null>(null)
   const total = useRef(0)
@@ -407,6 +585,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const nameInput = useRef<HTMLInputElement>(null)
   useEffect(() => { latestChange.current = onChange }, [onChange])
   useEffect(() => { latestState.current = state }, [state])
+  useEffect(() => { latestProgress.current = progressData }, [progressData])
+  useEffect(() => { latestRecord.current = recordEvent }, [recordEvent])
   const recordCare = useCallback((ids: readonly string[], field: GardenCare, at: number) => {
     latestChange.current(previous => careForGardenPets(previous, ids, field, at))
     setNow(at)
@@ -425,6 +605,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const selectedEgg = incubating.find(egg => egg.id === inspectedPet)
   const happyAnimal = pets.find(({ id }) => id === happyPet)?.pet
   const happyName = happyAnimal?.name ?? GARDEN_ANIMALS.find(animal => animal.id === happyAnimal?.animalId)?.name
+  const lovers = useMemo(() => new Set(state?.kind === 'pet'
+    ? pets.filter(({ id }) => progressData.love.has(petKey(state, id))).map(({ id }) => id) : []), [state, pets, progressData])
   const selectedPet = tool ? undefined
     : inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
   const time = getGardenTime(now)
@@ -477,6 +659,46 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     }, Math.max(0, hatchAt - Date.now()))
     return () => window.clearTimeout(timer)
   }, [incubating])
+
+  const finishCourtship = useCallback(() => {
+    if (mated.current) return
+    mated.current = true
+    setCourting(undefined)
+    const garden = latestState.current
+    if (garden?.kind !== 'pet') return
+    const at = Date.now()
+    const match = findGardenMates(garden, latestProgress.current, at, crypto.randomUUID())
+    if (!match) return
+    latestRecord.current(match.event)
+    latestChange.current(previous => layGardenEgg(previous, match.egg))
+    setNow(at)
+    setLaidEgg(match.egg.id)
+    setCelebrating([match.mother, match.father])
+    const [mother, father] = [match.mother, match.father].map(id =>
+      gardenPetName(getGardenResidents(garden).find(entry => entry.id === id)?.pet))
+    setHint(`${mother} and ${father} laid an egg!`)
+  }, [])
+
+  // Lovers run to the nest together before the egg appears.
+  useEffect(() => {
+    if (courting || state?.kind !== 'pet' || document.hidden) return
+    const match = findGardenMates(state, progressData, now, 'courting', () => 0.5)
+    if (!match) return
+    mated.current = false
+    setCourting([match.mother, match.father])
+  }, [courting, state, progressData, now])
+
+  useEffect(() => {
+    if (!courting) return
+    const timer = window.setTimeout(finishCourtship, 12_000)
+    return () => window.clearTimeout(timer)
+  }, [courting, finishCourtship])
+
+  useEffect(() => {
+    if (!celebrating.length) return
+    const timer = window.setTimeout(() => setCelebrating([]), 1800)
+    return () => window.clearTimeout(timer)
+  }, [celebrating])
 
   useEffect(() => {
     if (!laidEgg) return
@@ -581,19 +803,29 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   function giveTreatTo(item: Treat, id: string) {
     const resident = pets.find(entry => entry.id === id)
     if (state?.kind !== 'pet' || !resident) return
-    const who = resident.pet.name ?? GARDEN_ANIMALS.find(animal => animal.id === resident.pet.animalId)?.name
+    const who = gardenPetName(resident.pet)
     const { name, stats } = SHOP[item]
     const at = Date.now()
     const given = giveTreat(progressData, petKey(state, id), item, at, crypto.randomUUID())
     if ('refused' in given) {
-      setHint(given.refused === 'active' ? `${who} is still enjoying ${name}.` : `You’re out of ${name}.`)
+      setHint(given.refused === 'none' ? `You’re out of ${name}.`
+        : item === 'love' ? `${who} is already in love.` : `${who} is still enjoying ${name}.`)
       return
     }
     setNow(at)
     recordEvent(given.event)
     setTreated({ id, item, at })
     const last = progressData.stock[item] <= 1 ? ' That was your last one.' : ''
-    setHint(`${who} enjoyed ${name}! +${TREAT_BONUS} ${stats.map(stat => STAT_LABELS[stat]).join(', ')} for ${TREAT_MS / 60_000} min.${last}`)
+    if (item !== 'love') {
+      setHint(`${who} enjoyed ${name}! +${TREAT_BONUS} ${stats.map(stat => STAT_LABELS[stat]).join(', ')} for ${TREAT_MS / 60_000} min.${last}`)
+      return
+    }
+    const gender = getGardenGender(resident.pet)
+    const partner = pets.find(entry => lovers.has(entry.id) && getGardenGender(entry.pet) !== gender)
+    const wait = Math.ceil((getNextGardenEggTime(state) - at) / 3_600_000)
+    setHint(!partner ? `${who} is in love! Give a ${name} to a ${gender === 'female' ? 'male' : 'female'} too.${last}`
+      : wait > 0 ? `${who} and ${gardenPetName(partner.pet)} are in love! They’ll lay an egg when the nest is free in about ${wait} hour${wait === 1 ? '' : 's'}.`
+        : `${who} and ${gardenPetName(partner.pet)} are in love!`)
   }
 
   function admitVisitor() {
@@ -682,10 +914,11 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           {selectedEgg && <GardenEggStats egg={selectedEgg} now={now} onClose={() => setInspectedPet(undefined)} />}
           {selectedPet && state?.kind === 'pet' && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
             training={inspectedPet ? progressData.training.get(petKey(state, inspectedPet)) : undefined}
+            inLove={inspectedPet !== undefined && lovers.has(inspectedPet)}
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 
-        <div ref={scene} className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode}
+        <div ref={scene} className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
           data-dragging={dragging} tabIndex={0} role="region" aria-label="Garden landscape"
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return
@@ -795,7 +1028,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                 if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
               <GardenResidents pets={pets} entering={admittedPet} now={now} time={time} holding={holdingPet} happy={happyPet}
-                treated={treated} inspected={inspectedPet} feeding={feedMode} onEat={recordCare} renderAnimal={renderAnimal} />
+                celebrating={celebrating} treated={treated} inspected={inspectedPet} feeding={feedMode} grabbing={grabMode}
+                lovers={lovers} courting={courting} onCourted={finishCourtship} onEat={recordCare} renderAnimal={renderAnimal} />
               {incubating.map((egg, index) => (
                 <div className="garden-nest" key={egg.id} style={{
                   '--nest-left': `${58 + (index % 5) * 7}cqw`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,
@@ -819,7 +1053,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         </div>
 
         <footer className="garden-actions">
-          <p className="garden-hint" role="status">{hint || (treat ? `Tap an animal to give it ${SHOP[treat].name}.` : '')}</p>
+          <p className="garden-hint" role="status">{hint || (treat ? `Tap an animal to give it ${SHOP[treat].name}.` : grabMode ? 'Drag an animal to pick it up.' : '')}</p>
           <div className="garden-hotbar" role="group" aria-label="Garden actions">
             <button ref={rubButton} type="button" className="garden-slot" disabled={!state} aria-pressed={rubMode}
               onClick={() => selectTool('rub')}>
@@ -829,6 +1063,10 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
               onClick={() => selectTool('feed')}>
               <img src={foodBag} alt="" /> <span>Feed</span>
             </button>
+            <button type="button" className="garden-slot" disabled={state?.kind !== 'pet'} aria-pressed={grabMode}
+              onClick={() => selectTool('grab')}>
+              <HandGrabbing weight="fill" aria-hidden="true" /> <span>Grab</span>
+            </button>
             {TREATS.map(item => (
               <button key={item} type="button" className="garden-slot garden-treat-slot" aria-pressed={treat === item}
                 disabled={state?.kind !== 'pet' || !progressData.stock[item]}
@@ -837,7 +1075,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                 <span className="garden-slot-count" aria-hidden="true">{progressData.stock[item]}</span>
               </button>
             ))}
-            {Array.from({ length: 2 }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
+            {Array.from({ length: Math.max(0, 7 - 3 - TREATS.length) }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>

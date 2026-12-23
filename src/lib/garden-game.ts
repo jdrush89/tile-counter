@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { GARDEN_ANIMALS } from './animals.ts'
 import { dailyRandom } from './daily-random.ts'
-import { GARDEN_DAY_MS, getGardenPetStats, getGardenResidents, type PetGarden } from './garden.ts'
+import { breedGardenPair, GARDEN_DAY_MS, getGardenGender, getGardenPetStats, getGardenResidents, type GardenBrood, type PetGarden } from './garden.ts'
 import { GARDEN_STAT_KEYS, type GardenStats } from './garden-stats.ts'
 import { getHistoryDateKey } from './history.ts'
 
@@ -19,14 +19,15 @@ export const STAT_LABELS: Record<Stat, string> = {
   power: 'Power', resilience: 'Resilience', stamina: 'Stamina', senses: 'Senses',
   intellect: 'Intellect', charm: 'Charm', landSpeed: 'Land speed', seaSpeed: 'Sea speed', verticalSpeed: 'Vertical speed',
 }
-export const TREATS = ['apple', 'berries', 'biscuit'] as const
+export const TREATS = ['apple', 'berries', 'biscuit', 'love'] as const
 export const DECORATIONS = ['bench', 'arch'] as const
 export type Treat = typeof TREATS[number]
 export type Decoration = typeof DECORATIONS[number]
 export const SHOP = {
-  apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] },
-  berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] },
-  biscuit: { name: 'Power biscuit', short: 'Biscuit', cost: 20, stats: ['power', 'senses', 'intellect'] },
+  apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] as Stat[] },
+  berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] as Stat[] },
+  biscuit: { name: 'Power biscuit', short: 'Biscuit', cost: 20, stats: ['power', 'senses', 'intellect'] as Stat[] },
+  love: { name: 'Love biscuit', short: 'Love', cost: 30, stats: [] as Stat[] },
   bench: { name: 'Meadow bench', cost: 45 },
   arch: { name: 'Rose arch', cost: 75 },
 } as const
@@ -50,6 +51,7 @@ export const gameEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('count'), at, date, coins: z.number().int().min(0).max(100) }),
   z.object({ kind: z.literal('buy'), at, id: z.string(), item: z.enum([...TREATS, ...DECORATIONS]) }),
   z.object({ kind: z.literal('use'), at, id: z.string(), item: z.enum(TREATS), pet: z.string() }),
+  z.object({ kind: z.literal('mate'), at, id: z.string(), pets: z.tuple([z.string(), z.string()]) }),
   competition,
 ])
 export type GameEvent = z.infer<typeof gameEventSchema>
@@ -77,7 +79,7 @@ function eventKey(event: GameEvent) {
   return event.id
 }
 
-const eventOrder = { count: 0, competition: 1, buy: 2, use: 3 }
+const eventOrder = { count: 0, competition: 1, buy: 2, use: 3, mate: 4 }
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0
 
 // Merge immutable receipts, not balances. The earliest entry for a date wins across devices.
@@ -121,18 +123,24 @@ export type Training = {
 }
 
 export function gardenProgress(events: GameEvent[]) {
-  const stock: Record<Treat, number> = { apple: 0, berries: 0, biscuit: 0 }
+  const stock: Record<Treat, number> = { apple: 0, berries: 0, biscuit: 0, love: 0 }
   const decorations = new Set<Decoration>()
   const training = new Map<string, Training>()
   const competitions = new Map<string, Competition>()
   const trophies: Competition[] = []
   const counted = new Set<string>()
+  // When each pet ate a love biscuit; cleared once it mates.
+  const love = new Map<string, number>()
   let coins = 0
   let rejected = 0
   for (const event of events) {
     if (event.kind === 'count') {
       if (!counted.has(event.date)) coins += event.coins
       counted.add(event.date)
+      continue
+    }
+    if (event.kind === 'mate') {
+      for (const pet of event.pets) love.delete(pet)
       continue
     }
     if (event.kind === 'buy') {
@@ -149,6 +157,12 @@ export function gardenProgress(events: GameEvent[]) {
     const skill: Training = training.get(event.pet) ?? { xp: {}, tiers: {}, boosts: {} }
     training.set(event.pet, skill)
     if (event.kind === 'use') {
+      if (event.item === 'love') {
+        if (!stock.love || love.has(event.pet)) { rejected++; continue }
+        stock.love--
+        love.set(event.pet, event.at)
+        continue
+      }
       if (!stock[event.item] || (skill.boosts[event.item] ?? 0) > event.at) { rejected++; continue }
       stock[event.item]--
       skill.boosts[event.item] = event.at + TREAT_MS
@@ -168,7 +182,7 @@ export function gardenProgress(events: GameEvent[]) {
       skill.tiers[event.sport] = Math.min(TIERS.length - 1, Math.max(skill.tiers[event.sport] ?? 0, event.tier + 1))
     }
   }
-  return { coins, stock, decorations, training, competitions, trophies, counted, rejected }
+  return { coins, stock, decorations, training, competitions, trophies, counted, rejected, love }
 }
 export type GardenProgress = ReturnType<typeof gardenProgress>
 
@@ -192,9 +206,26 @@ export type TreatResult =
 
 export function giveTreat(progress: GardenProgress, pet: string, item: Treat, now: number, id: string): TreatResult {
   if (!progress.stock[item]) return { refused: 'none' }
+  if (item === 'love' && progress.love.has(pet)) return { refused: 'active' }
   const until = progress.training.get(pet)?.boosts[item] ?? 0
   if (until > now) return { refused: 'active', until }
   return { event: { kind: 'use', at: now, id, item, pet } }
+}
+
+export type GardenMating = { mother: string; father: string; egg: GardenBrood; event: Extract<GameEvent, { kind: 'mate' }> }
+
+// The longest-waiting female and male who have both eaten a love biscuit, if the garden has room for their egg.
+export function findGardenMates(garden: PetGarden, progress: GardenProgress, now: number, id: string, random = Math.random): GardenMating | undefined {
+  const lovers = getGardenResidents(garden)
+    .map(resident => ({ ...resident, key: petKey(garden, resident.id) }))
+    .filter(({ key }) => progress.love.has(key))
+    .sort((a, b) => progress.love.get(a.key)! - progress.love.get(b.key)!)
+  const mother = lovers.find(({ pet }) => getGardenGender(pet) === 'female')
+  const father = lovers.find(({ pet }) => getGardenGender(pet) === 'male')
+  if (!mother || !father) return
+  const egg = breedGardenPair(garden, mother.pet, father.pet, now, random)
+  if (!egg) return
+  return { mother: mother.id, father: father.id, egg, event: { kind: 'mate', at: now, id, pets: [mother.key, father.key] } }
 }
 
 export function enterCompetition(

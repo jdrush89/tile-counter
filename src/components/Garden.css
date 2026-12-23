@@ -186,6 +186,44 @@
   border-block: 0.3rem solid #644a3c;
   content: '';
 }
+.garden-gate-arch {
+  --arch-width: calc(var(--garden-gate-width) * 3.8);
+  --arch-stone: calc(var(--garden-gate-width) * 0.85);
+  position: absolute;
+  left: calc(var(--garden-outside-width) + var(--garden-gate-width) / 2);
+  bottom: var(--garden-ground-height);
+  width: var(--arch-width);
+  height: calc(min(28.5cqh, 17rem) + var(--arch-width) / 2 + 0.4rem);
+  translate: -50% 0;
+  filter: drop-shadow(0 0 1px #5b5550);
+}
+.garden-arch-ring {
+  position: absolute;
+  inset: 0;
+  border: var(--arch-stone) solid transparent;
+  border-bottom: 0;
+  border-radius: calc(var(--arch-width) / 2) calc(var(--arch-width) / 2) 0 0;
+  background:
+    repeating-linear-gradient(0deg, #6f6a66 0 2px, transparent 2px clamp(0.75rem, 2.4cqw, 1.3rem)) border-box,
+    linear-gradient(90deg, #a49c91, #d6cfc2 30%, #b9b1a5 70%, #8f877d) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) border-box, linear-gradient(#000 0 0) padding-box;
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) border-box exclude, linear-gradient(#000 0 0) padding-box;
+}
+.garden-arch-ring::after {
+  position: absolute;
+  top: calc(-1 * var(--arch-stone) - 1px);
+  left: 50%;
+  width: calc(var(--arch-stone) * 1.25);
+  height: calc(var(--arch-stone) + 2px);
+  translate: -50% 0;
+  background: linear-gradient(#e6dfd3, #aaa196);
+  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+  content: '';
+}
+.garden-arch-ivy { position: absolute; top: 0; left: 0; width: 100%; height: auto; overflow: visible; }
+.garden-arch-vine { fill: none; stroke: #3f6b33; stroke-width: 1.6; stroke-linecap: round; }
+.garden-arch-leaf { fill: oklch(0.55 0.14 140); stroke: oklch(0.38 0.1 145); stroke-width: 0.6; }
 
 .garden-fountain, .garden-forest {
   position: absolute;
@@ -232,6 +270,7 @@
 .garden-scene[data-time="night"] .garden-ground { border-color: oklch(0.35 0.1 144); background: linear-gradient(oklch(0.48 0.11 144), oklch(0.33 0.085 147)); }
 .garden-scene[data-time="night"] .garden-grass { stroke: oklch(0.59 0.12 143); }
 .garden-scene[data-time="night"] .garden-gate { filter: brightness(0.8); }
+.garden-scene[data-time="night"] .garden-gate-arch { filter: brightness(0.8) drop-shadow(0 0 1px #5b5550); }
 .garden-scene[data-time="night"] .garden-cloud { opacity: 0.17; }
 
 .garden-choices {
@@ -475,6 +514,30 @@
   animation: garden-float 850ms ease-out infinite;
 }
 .garden-hearts svg:nth-child(2) { margin-top: -0.5rem; }
+.garden-love {
+  position: absolute;
+  bottom: 86%;
+  left: 50%;
+  translate: -50% 0;
+  color: oklch(0.66 0.24 350);
+  font-size: clamp(0.95rem, 2.6cqw, 1.35rem);
+  filter: drop-shadow(0 1px 1px #5e1236aa);
+  pointer-events: none;
+  animation: garden-love-beat 1.2s ease-in-out infinite;
+}
+.garden-love svg { display: block; }
+@keyframes garden-love-beat { 0%, 45%, 100% { scale: 1; } 12% { scale: 1.25; } 28% { scale: 1.12; } }
+.garden-walker:has(> .garden-love) > .garden-name { bottom: calc(100% + 1.4rem); }
+.garden-scene[data-grab="true"] .garden-walker .garden-animal { cursor: grab; touch-action: none; user-select: none; }
+.garden-residents[data-carrying="true"],
+.garden-residents[data-carrying="true"] * { cursor: grabbing !important; }
+.garden-walker[data-carried] {
+  z-index: 3;
+  bottom: auto;
+  translate: none;
+  transition: none;
+}
+.garden-walker[data-carried] > :is(.garden-name, .garden-speech) { visibility: hidden !important; }
 .garden-animal[data-happy="true"] > .animal-sprite { animation: garden-bounce 260ms ease-in-out infinite alternate; }
 .garden-actions { position: relative; z-index: 1; grid-row: 3; justify-self: center; max-width: 100%; }
 .garden-hint {
@@ -573,7 +636,7 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .garden-animal[data-happy="true"] > .animal-sprite,
   .garden-animal[data-treated="true"] > .animal-sprite, .garden-treat-pop,
-  .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts,
+  .garden-rub-target[data-warm="true"] .garden-egg, .garden-heat, .garden-hearts, .garden-love,
   .garden-food, .garden-food-crumbs, .garden-fountain-spray,
   .garden-walker[data-action="sleep"] .animal-sprite, .garden-sleep-mark,
   .garden-walker[data-action="eat"] .garden-animal > .animal-sprite { animation: none; }

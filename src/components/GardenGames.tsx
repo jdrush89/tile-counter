@@ -45,6 +45,12 @@ export function TreatIcon({ item }: { item: Treat }) {
       <circle cx="12" cy="10.6" r="4" fill="#9366de" stroke="#674129" strokeWidth="1.5" />
       <path d="M6.7 14c.3-.8.9-1.3 1.6-1.4M14.3 14c.3-.8.9-1.3 1.6-1.4M10.6 9.4c.3-.7.8-1.1 1.4-1.2"
         fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.2" />
+    </> : item === 'love' ? <>
+      <path d="M12 20.6S3.4 15.3 3.4 9.3c0-2.9 2.1-4.9 4.6-4.9 1.7 0 3.1.9 4 2.3.9-1.4 2.3-2.3 4-2.3 2.5 0 4.6 2 4.6 4.9 0 6-8.6 11.3-8.6 11.3Z"
+        fill="#e4b46f" stroke="#674129" strokeWidth="1.5" />
+      <path d="M12 16.6s-4.9-3-4.9-6.4c0-1.6 1.1-2.7 2.5-2.7 1 0 1.8.5 2.4 1.3.6-.8 1.4-1.3 2.4-1.3 1.4 0 2.5 1.1 2.5 2.7 0 3.4-4.9 6.4-4.9 6.4Z"
+        fill="#ff7aa8" stroke="#c23f70" strokeWidth=".9" />
+      <path d="M9.2 9.6h.01M14.6 9.4h.01M12 12.6h.01" stroke="#fff" strokeWidth="1.3" />
     </> : <>
       <circle cx="12" cy="12" r="8.6" fill="#e4b46f" stroke="#674129" strokeWidth="1.5" />
       <circle cx="12" cy="12" r="5.8" fill="none" stroke="#b9823f" strokeWidth="1.1" strokeDasharray="1.6 2" />
@@ -121,13 +127,13 @@ function GardenShop({ progress, recordEvent }: GameProps) {
     {progress.rejected > 0 && <p role="alert">Some offline purchases or treat uses couldn’t be applied after syncing. Check your balance and inventory.</p>}
     <section>
       <h3 className="font-semibold">Treats</h3>
-      <p className="text-muted-foreground">Buy treats here, then give them to your animals from the action bar in the Garden. Each gives +{TREAT_BONUS} on its stats for {TREAT_MS / 60_000} minutes.</p>
+      <p className="text-muted-foreground">Buy treats here, then give them to your animals from the action bar in the Garden. Stat treats give +{TREAT_BONUS} on their stats for {TREAT_MS / 60_000} minutes.</p>
       {TREATS.map(item => {
         const { name, cost, stats } = SHOP[item]
         return <div className="shop-row" key={item}>
           <TreatIcon item={item} />
           <div className="grow"><strong>{name}</strong>
-            <p>{stats.map(stat => STAT_LABELS[stat]).join(', ')}</p>
+            <p>{item === 'love' ? 'Falls in love. A male and a female in love will mate and lay an egg.' : stats.map(stat => STAT_LABELS[stat]).join(', ')}</p>
             <p>Owned: {progress.stock[item]}</p>
           </div>
           <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}

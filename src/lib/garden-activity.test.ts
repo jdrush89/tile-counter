@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
+import { COURTING_GAP, courtGardenPets, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
 
 const unpaused = new Set<string>()
 
@@ -49,4 +49,22 @@ test('nearby animals face each other and speak in turn; distant animals do not j
   assert.deepEqual(interrupted.map(isGardenSpeaking), [false, false, false])
   assert.notEqual(getGardenNoise(0), getGardenNoise(1))
   assert.ok(GARDEN_ANIMALS.every(animal => getGardenNoise(animal.id)))
+})
+
+test('courting lovers run to either side of the nest and then face each other; sleepers stay put', () => {
+  let pets = [{ ...startGardenActivity('her', 0, false), x: 0.9 }, startGardenActivity('other', 1, false), { ...startGardenActivity('him', 2, false), x: 0.05 }]
+  let court = courtGardenPets(pets, ['her', 'him'], 0.4, 0.5, false)
+  assert.equal(court.met, false)
+  assert.equal(court.pets[0].action, 'run')
+  assert.equal(court.pets[0].facing, -1)
+  assert.equal(court.pets[2].facing, 1)
+  assert.deepEqual(court.pets[1], pets[1])
+  for (let i = 0; i < 40 && !court.met; i++) court = courtGardenPets(court.pets, ['her', 'him'], 0.4, 0.1, false)
+  assert.equal(court.met, true)
+  assert.deepEqual(court.pets.map(pet => [pet.x, pet.facing, pet.action]), [[0.4 + COURTING_GAP, -1, 'look'], [pets[1].x, pets[1].facing, pets[1].action], [0.4 - COURTING_GAP, 1, 'look']])
+
+  pets = [{ ...pets[0], action: 'sleep' }, pets[2]]
+  court = courtGardenPets(pets, ['her', 'him'], 0.4, 0.1, false)
+  assert.deepEqual(court, { pets, met: true })
+  assert.equal(courtGardenPets([pets[1]], ['her', 'him'], 0.4, 0.1, true).met, true)
 })

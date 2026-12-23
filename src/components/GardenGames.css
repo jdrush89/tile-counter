@@ -29,7 +29,7 @@
   padding-block: 0.65rem;
   border-bottom: 1px solid var(--border);
 }
-.shop-row > svg { width: 2.5rem; height: 2.5rem; }
+.shop-row > svg { flex: none; width: 2.5rem; height: 2.5rem; }
 .shop-row p { font-size: 0.78rem; }
 .shop-row strong { text-wrap: balance; }
 .contest-avatar {
