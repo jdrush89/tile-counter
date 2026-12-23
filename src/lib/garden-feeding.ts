@@ -56,7 +56,7 @@ export function stepGardenFeeding(
       if (!first || distance < first.distance) arrivals.set(foodId, { id: pet.id, distance })
     }
     const x = step === distance ? goal : pet.x + Math.sign(goal - pet.x) * step / span
-    return { ...pet, x, facing, action: 'run' as const, stride: pet.stride + step / span * 64, elapsed: 0, duration: 0.8, partner: undefined, foodId }
+    return { ...pet, x, facing, action: 'run' as const, stride: pet.stride + step / span * 64, elapsed: 0, duration: 0.8, partner: undefined, foodId, seeking: undefined }
   })
 
   for (const id of arrivals.keys()) food.delete(id)

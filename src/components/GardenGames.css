@@ -5,10 +5,10 @@
   pointer-events: none;
 }
 .garden-scene[data-time="night"] .garden-ornament { filter: brightness(0.72); }
-.garden-bench { left: 20%; width: clamp(4rem, 14cqw, 9rem); }
-.garden-arch { left: 34%; width: clamp(4.5rem, 15cqw, 11rem); }
+.garden-bench { left: 50cqw; width: clamp(4rem, 14cqw, 9rem); }
+.garden-arch { left: 85cqw; width: clamp(4.5rem, 15cqw, 11rem); }
 .garden-trophies {
-  left: 12%;
+  left: 30cqw;
   display: flex;
   flex-wrap: wrap-reverse;
   justify-content: center;

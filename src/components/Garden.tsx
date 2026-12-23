@@ -6,6 +6,7 @@ import { GARDEN_ANIMALS } from '@/lib/animals'
 import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
 import { courtGardenPets, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
+import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
@@ -88,8 +89,10 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
   )
 }
 
-const GARDEN_WIDTH = 2.5 // In viewport widths.
+const GARDEN_WIDTH = 3.4 // In viewport widths.
 const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
+// A walker's width before it has been laid out.
+const WALKER_GUESS = 60
 
 function gardenPetName(pet: GardenPet | undefined) {
   return pet?.name ?? GARDEN_ANIMALS.find(animal => animal.id === pet?.animalId)?.name ?? 'Your animal'
@@ -99,60 +102,57 @@ function clampGardenLeft(left: number, zoom: number) {
   return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
 }
 
-type GardenTrack = {
-  // Where the walking track starts and how wide it is, and the ground line, in the garden's unscaled pixels.
-  edge: number
-  width: number
-  ground: number
-  rise: (position: number) => number
-}
-
-function measureGardenTrack(residents: HTMLDivElement | null): GardenTrack | undefined {
+// Measures the walking track and the things animals can stand on or swim in, in the garden's unscaled pixels.
+function measureGardenTerrain(residents: HTMLDivElement | null): GardenTerrain | undefined {
   const scene = residents?.closest<HTMLElement>('.garden-scene')
-  const fountain = scene?.querySelector<SVGSVGElement>('.garden-fountain')
-  const gate = scene?.querySelector<HTMLElement>('.garden-gate')
-  const ground = scene?.querySelector<HTMLElement>('.garden-ground')
-  if (!residents || !scene || !fountain || !gate || !ground || !residents.clientWidth) return
-
-  const areaRect = residents.getBoundingClientRect()
-  const fountainRect = fountain.getBoundingClientRect()
-  const gateRect = gate.getBoundingClientRect()
-  const scale = areaRect.width / residents.clientWidth
-  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  const leftEdge = (gateRect.left + gateRect.width - areaRect.left) / scale + rootFontSize * 0.25
-  const fountainLeft = (fountainRect.left - areaRect.left) / scale
-  const center = fountainLeft + fountain.clientWidth / 2
-  const trackWidth = (center - leftEdge) / 0.43
-  if (trackWidth <= 0 || !scale) return
-  const centerPosition = (center - leftEdge) / trackWidth
-  const halfWidth = fountain.clientWidth / (2 * trackWidth)
+  const track = scene?.querySelector<HTMLElement>('.garden-track')
+  if (!residents || !scene || !track || !residents.clientWidth) return
+  const area = residents.getBoundingClientRect()
+  const scale = area.width / residents.clientWidth
+  if (!scale) return
+  const box = (element: Element) => {
+    const rect = element.getBoundingClientRect()
+    return { left: (rect.left - area.left) / scale, right: (rect.right - area.left) / scale, top: (rect.top - area.top) / scale, width: rect.width / scale, height: rect.height / scale }
+  }
+  const line = box(track)
+  if (line.width <= 0) return
+  const fountain = scene.querySelector('.garden-fountain')
+  const pond = scene.querySelector('.garden-pond')
+  const water = pond && box(pond)
+  const spring = fountain && box(fountain)
   return {
-    edge: leftEdge,
-    width: trackWidth,
-    ground: ground.offsetTop,
-    rise: position => {
-      const offset = Math.abs(position - centerPosition) / halfWidth
-      return offset <= 0.235
-        ? fountain.clientWidth * (48 / 180)
-        : offset <= 0.456
-          ? fountain.clientWidth * (18 / 180)
-          : 0
-    },
+    edge: line.left,
+    width: line.width,
+    ground: line.top,
+    fountain: spring ? { center: spring.left + spring.width / 2, width: spring.width } : undefined,
+    pond: water ? { left: water.left, right: water.right } : undefined,
+    seats: Array.from(scene.querySelectorAll<SVGElement>('[data-garden-seat]'), element => {
+      const bench = box(element)
+      const inset = bench.width * Number(element.dataset.gardenSeatInset ?? 0)
+      return { left: bench.left + inset, right: bench.right - inset, height: bench.height * Number(element.dataset.gardenSeat) }
+    }),
   }
 }
 
 // Where the next egg's nest sits along the walking track.
 function nestPosition(residents: HTMLDivElement | null) {
-  const track = measureGardenTrack(residents)
-  if (!residents || !track) return 0.25
-  const nestCenter = residents.clientWidth / GARDEN_WIDTH * 0.58 + 24
-  return Math.max(0, Math.min(1, (nestCenter - track.edge) / track.width))
+  const terrain = measureGardenTerrain(residents)
+  if (!residents || !terrain) return 0.25
+  return walkerPosition(terrain, residents.clientWidth / GARDEN_WIDTH * 0.58 + 24, WALKER_GUESS)
 }
 
 function toGardenPoint(residents: HTMLElement, clientX: number, clientY: number) {
   const rect = residents.getBoundingClientRect()
   const scale = rect.width / residents.clientWidth || 1
   return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale }
+}
+
+function GardenHeat() {
+  return (
+    <svg className="garden-heat" viewBox="0 0 64 36" aria-hidden="true">
+      <path d="M16 32c-9-13 9-13 0-27m16 27c-9-13 9-13 0-27m16 27c-9-13 9-13 0-27" />
+    </svg>
+  )
 }
 
 function GardenSky() {
@@ -174,11 +174,14 @@ function GardenLandscape() {
         <path className="garden-grass" d="M121 98l-5-7m5 7 3-10m77 10 6-7m100 7-4-9m4 9 6-6m173 6 5-7m119 7-5-8m5 8 7-6m68 6 5-10" />
       </svg>
       <div className="garden-ground">
-        <svg className="garden-plants" viewBox="0 0 800 88" preserveAspectRatio="none">
-          <path className="garden-grass" d="M28 34l-6-10m6 10 5-13m35 42 5-9m91-25 2-11m-2 11-7-7m121 36 7-11m-7 11-5-7m104-19 6-12m96 40-6-9m6 9 5-12m71-30 6-10m116 37-6-9m6 9 5-13m72-16 7-9" />
-          <path className="garden-stems" d="M105 46V19m0 20-10-8m10 5 10-9m99 44V48m0 17 10-8m124-14V21m0 16-10-8m252 35V35m0 22-10-8m10 4 10-9m132-3V19m0 16-10-8" />
-          <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" vectorEffect="non-scaling-stroke" />
-        </svg>
+        {/* One strip per screen width, so the plants don't stretch across the whole garden. */}
+        {Array.from({ length: Math.ceil(GARDEN_WIDTH) }, (_, index) => (
+          <svg key={index} className="garden-plants" viewBox="0 0 800 88" preserveAspectRatio="none">
+            <path className="garden-grass" d="M28 34l-6-10m6 10 5-13m35 42 5-9m91-25 2-11m-2 11-7-7m121 36 7-11m-7 11-5-7m104-19 6-12m96 40-6-9m6 9 5-12m71-30 6-10m116 37-6-9m6 9 5-13m72-16 7-9" />
+            <path className="garden-stems" d="M105 46V19m0 20-10-8m10 5 10-9m99 44V48m0 17 10-8m124-14V21m0 16-10-8m252 35V35m0 22-10-8m10 4 10-9m132-3V19m0 16-10-8" />
+            <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ))}
       </div>
       <div className="garden-gate-arch">
         <span className="garden-arch-ring" />
@@ -192,6 +195,26 @@ function GardenLandscape() {
         </svg>
       </div>
       <div className="garden-gate" />
+      <div className="garden-track" />
+      <svg className="garden-pond" viewBox="0 0 200 50" preserveAspectRatio="none">
+        <path className="garden-pond-bank" d="M0 0Q6 50 100 50T200 0Z" />
+        <path className="garden-pond-deep" d="M5 0Q12 44 100 45T195 0Z" />
+        <path className="garden-pond-shine" d="M30 12h34m40 9h44M52 30h30" vectorEffect="non-scaling-stroke" />
+        <path className="garden-lily" d="M38 1.5a9 2.4 0 1 0 18 0zM141 1.5a7 2 0 1 0 14 0z" />
+      </svg>
+      {[0, 1].map(side => (
+        <svg key={side} className={`garden-reeds garden-reeds-${side ? 'right' : 'left'}`} viewBox="0 0 60 70" preserveAspectRatio="xMidYMax meet">
+          <path className="garden-reed-stem" d={side ? 'M12 70Q14 40 10 18M24 70q1-30 6-44M38 70Q35 46 44 30M50 70q-2-20 6-34' : 'M10 70q2-22-4-36M22 70Q25 44 18 28M36 70q-1-30 4-48M48 70Q46 42 52 20'} />
+          {(side ? [[10, 18], [30, 26]] : [[18, 28], [40, 22]]).map(([x, y]) =>
+            <rect key={x} className="garden-reed-head" x={x - 3} y={y - 4} width="6" height="15" rx="3" />)}
+        </svg>
+      ))}
+      <svg className="garden-park-bench" viewBox="0 0 160 80" data-garden-seat="0.475" data-garden-seat-inset="0.03">
+        <path className="garden-park-bench-wood" d="M22 42V4m116 38V4" strokeWidth="7" />
+        <path className="garden-park-bench-wood" d="M12 6h136v9H12zM12 19h136v9H12zM4 42h152v10H4z" strokeWidth="2.5" />
+        <path className="garden-park-bench-grain" d="M16 10h128M16 23h128M8 46h144" />
+        <path className="garden-park-bench-stone" d="M16 52h26l3 28H13zM118 52h26l3 28h-32z" />
+      </svg>
       <svg className="garden-fountain" viewBox="0 0 180 130">
         <path className="garden-fountain-spray" d="M90 76V20M89 36Q64 10 46 57M91 36q25-26 43 21M89 40Q47 20 32 94m59-54q42-20 57 54" />
         <path className="garden-fountain-stone" d="M45 60h90q-5 21-45 21T45 60Z" />
@@ -213,7 +236,7 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, fountainRise }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim }: {
   state: GardenPet
   motion: GardenActivity
   now: number
@@ -223,7 +246,8 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   inLove: boolean
   carried?: GardenCarry
   renderAnimal: RenderAnimal
-  fountainRise: number
+  rise: number
+  swim: number
 }) {
   const { id, action, x, facing, stride } = motion
   const growth = getGardenGrowth(state, now)
@@ -239,12 +263,14 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   const flop = carried ? Math.max(-16, Math.min(16, -carried.spin * 2.5)) : 0
 
   return (
-    <div className="garden-walker" data-action={action} data-carried={carried?.state} style={{
+    <div className="garden-walker" data-walker={id} data-action={action} data-carried={carried?.state} data-swimming={swim > 0 && !carried} style={{
       '--animal-size': `${growth.width}px`,
       '--position': x,
       '--facing': facing,
-      '--jump': getGardenJump(motion),
-      '--fountain-rise': `${fountainRise}px`,
+      '--jump': swim > 0 ? 0 : getGardenJump(motion),
+      '--rise': `${rise}px`,
+      // Sleepers float rather than sink.
+      '--swim': action === 'sleep' ? swim * 0.3 : swim,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
       ...(carried && {
         left: `${carried.center.x - carried.width / 2}px`,
@@ -265,6 +291,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       )}
       {isGardenSpeaking(motion) && <span className="garden-speech">{getGardenNoise(state.animalId)}</span>}
       {action === 'sleep' && <span className="garden-sleep-mark" aria-hidden="true">Z<span>z</span></span>}
+      {swim > 0.3 && !carried && <span className="garden-ripple" aria-hidden="true" />}
       {inLove && !happy && <span className="garden-love" aria-hidden="true"><Heart weight="fill" /></span>}
       {treat && <span key={treat.at} className="garden-treat-pop" aria-hidden="true"><TreatIcon item={treat.item} /></span>}
       {happy && (
@@ -301,14 +328,32 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
   const [food, setFood] = useState<GardenFood[]>([])
   const foodRef = useRef<GardenFood[]>([])
   const nextFoodId = useRef(0)
-  const track = measureGardenTrack(area.current)
-  const fountainRise = track?.rise ?? (() => 0)
+  const walkerWidths = useRef(new Map<string, number>())
+  const terrainCache = useRef<{ at: number; terrain?: GardenTerrain }>({ at: -Infinity })
+  // The ground only changes when the garden is resized, so it is re-measured occasionally rather than every frame.
+  const measure = useCallback(() => {
+    const at = performance.now()
+    if (at - terrainCache.current.at < 500) return terrainCache.current.terrain
+    const terrain = measureGardenTerrain(area.current)
+    area.current?.querySelectorAll<HTMLElement>('[data-walker]').forEach(walker => {
+      if (walker.dataset.walker) walkerWidths.current.set(walker.dataset.walker, walker.offsetWidth)
+    })
+    terrainCache.current = { at: terrain ? at : -Infinity, terrain }
+    return terrain
+  }, [])
+  const terrain = measure()
   const [carried, setCarried] = useState<ReadonlyMap<string, GardenCarry>>(new Map())
   const carries = useRef(new Map<string, GardenCarry>())
   const grip = useRef<{ pointer: number; x: number; y: number } | null>(null)
   const [physics, setPhysics] = useState(0)
   const courtship = useRef({ courting, onCourted, celebrating })
   useEffect(() => { courtship.current = { courting, onCourted, celebrating } }, [courting, onCourted, celebrating])
+
+  function footing({ id, x }: GardenActivity) {
+    if (!terrain) return { rise: 0, swim: 0 }
+    const center = walkerCenter(terrain, x, walkerWidths.current.get(id) ?? WALKER_GUESS)
+    return { rise: riseAt(terrain, center), swim: swimAt(terrain, center) }
+  }
 
   function dropFood(event: MouseEvent<HTMLDivElement>) {
     if (!feeding || event.detail === 0 || !foodLayer.current ||
@@ -374,7 +419,12 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
         foodRef.current = fed.food
         setFood(fed.food)
       }
-      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches)
+      const ground = measure()
+      const seats = new Map<string, GardenSeat[]>()
+      if (ground?.seats.length) {
+        for (const pet of fed.pets) seats.set(pet.id, seatsFor(ground, walkerWidths.current.get(pet.id) ?? WALKER_GUESS))
+      }
+      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches, Math.random, seats)
       if (pair && !pair.some(id => still.has(id))) {
         const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches)
         previous.current = court.pets
@@ -383,7 +433,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       setMotion(previous.current)
     }, 33)
     return () => window.clearInterval(timer)
-  }, [pets, entering, time, holding, happy, onEat])
+  }, [pets, entering, time, holding, happy, onEat, measure])
 
   useEffect(() => {
     if (!physics) return
@@ -394,27 +444,26 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       const dt = Math.min((current - last) / 1000, 1 / 30)
       last = current
       const residents = area.current
-      const measured = measureGardenTrack(residents)
-      if (!residents || !measured) {
+      const terrain = measure()
+      if (!residents || !terrain) {
         frame = requestAnimationFrame(tick)
         return
       }
-      const { edge, width, ground, rise } = measured
+      const { edge, width, ground } = terrain
       for (const [id, carry] of carries.current) {
-        const position = (x: number) => Math.max(0, Math.min(1, (x - edge - carry.width / 2) / Math.max(1, width - carry.width)))
         if (carry.state === 'held') {
           const pointer = grip.current
           if (pointer) carries.current.set(id, holdGardenPet(carry, toGardenPoint(residents, pointer.x, pointer.y), dt, reduced))
           continue
         }
-        const next = fallGardenPet(carry, dt, x => ground - rise(position(x)),
+        const next = fallGardenPet(carry, dt, x => ground - riseAt(terrain, x) + swimAt(terrain, x) * SWIM_DEPTH * carry.height,
           { left: edge + carry.width / 2, right: edge + width - carry.width / 2 })
         if (next.state !== 'landed') {
           carries.current.set(id, next)
           continue
         }
         carries.current.delete(id)
-        const x = position(next.center.x)
+        const x = walkerPosition(terrain, next.center.x, carry.width)
         previous.current = previous.current.map(pet => pet.id !== id ? pet : pet.action === 'sleep' ? { ...pet, x }
           : { ...pet, x, action: 'look', elapsed: 0, duration: 1.2, partner: undefined })
         setMotion(previous.current)
@@ -425,7 +474,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [physics])
+  }, [physics, measure])
 
   function pickUp(event: PointerEvent<HTMLDivElement>) {
     const residents = area.current
@@ -489,7 +538,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
         return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
           happy={happy === activity.id || celebrating.includes(activity.id)} treat={treated?.id === activity.id ? treated : undefined}
           inspected={inspected === activity.id} inLove={lovers.has(activity.id)} carried={carried.get(activity.id)}
-          renderAnimal={renderAnimal} fountainRise={fountainRise(activity.x)} />
+          renderAnimal={renderAnimal} {...footing(activity)} />
       })}
     </div>
   )
@@ -558,6 +607,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   }, [])
   const [hatchProgress, setHatchProgress] = useState(0)
   const [warm, setWarm] = useState(false)
+  const [warmEgg, setWarmEgg] = useState<string>()
   const [now, setNow] = useState(Date.now)
   const [happyPet, setHappyPet] = useState<string>()
   const [holdingPet, setHoldingPet] = useState<string>()
@@ -741,6 +791,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         }
       }
       setWarm(kind === 'egg' && active)
+      setWarmEgg(active ? gesture.current?.eggId : undefined)
       const petId = gesture.current?.petId
       if (active && petId) lastActive.current = { petId, at: now }
       const reaction = lastActive.current
@@ -796,6 +847,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     gesture.current = null
     setHoldingPet(undefined)
     setWarm(false)
+    setWarmEgg(undefined)
     setHappyPet(undefined)
     lastActive.current = null
   }
@@ -1009,11 +1061,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           {state?.kind === 'egg' && (
             <div className="garden-egg-area">
               <div className="garden-rub-target" data-warm={warm} {...rubHandlers}>
-                {warm && (
-                  <svg className="garden-heat" viewBox="0 0 64 36" aria-hidden="true">
-                    <path d="M16 32c-9-13 9-13 0-27m16 27c-9-13 9-13 0-27m16 27c-9-13 9-13 0-27" />
-                  </svg>
-                )}
+                {warm && <GardenHeat />}
                 <GardenEgg id={state.animalId} />
               </div>
               <p>{name} egg</p>
@@ -1034,12 +1082,13 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                 <div className="garden-nest" key={egg.id} style={{
                   '--nest-left': `${58 + (index % 5) * 7}cqw`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,
                 } as CSSProperties}>
-                  <button type="button" className="garden-rub-target" data-name-target={egg.id}
+                  <button type="button" className="garden-rub-target" data-name-target={egg.id} data-warm={warmEgg === egg.id}
                     aria-label="Inspect egg" aria-pressed={inspectedPet === egg.id}
                     onPointerDown={event => {
                       if (rubMode) event.stopPropagation()
                       startRub(event, event.currentTarget, undefined, egg.id)
                     }}>
+                    {warmEgg === egg.id && <GardenHeat />}
                     <GardenEgg id={egg.animalId} />
                   </button>
                   {laidEgg === egg.id && <span className="garden-hearts garden-breeding-hearts" aria-hidden="true">
@@ -1047,6 +1096,10 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                   </span>}
                 </div>
               ))}
+              <svg className="garden-pond-water" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M5 0Q12 44 100 45T195 0Z" />
+                <path className="garden-pond-surface" d="M5 0.5H195" vectorEffect="non-scaling-stroke" />
+              </svg>
             </div>
           )}
           </div>
