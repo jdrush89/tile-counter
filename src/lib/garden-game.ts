@@ -20,7 +20,7 @@ export const STAT_LABELS: Record<Stat, string> = {
   intellect: 'Intellect', charm: 'Charm', landSpeed: 'Land speed', seaSpeed: 'Sea speed', verticalSpeed: 'Vertical speed',
 }
 export const TREATS = ['apple', 'berries', 'biscuit', 'love'] as const
-export const DECORATIONS = ['bench', 'arch'] as const
+export const DECORATIONS = ['bench', 'arch', 'treehouse'] as const
 export type Treat = typeof TREATS[number]
 export type Decoration = typeof DECORATIONS[number]
 export const SHOP = {
@@ -30,6 +30,7 @@ export const SHOP = {
   love: { name: 'Love biscuit', short: 'Love', cost: 30, stats: [] as Stat[] },
   bench: { name: 'Meadow bench', cost: 45 },
   arch: { name: 'Rose arch', cost: 75 },
+  treehouse: { name: 'Tree house', cost: 120 },
 } as const
 export const TREAT_BONUS = 5
 export const TREAT_MS = 30 * 60_000
@@ -145,12 +146,11 @@ export function gardenProgress(events: GameEvent[]) {
     }
     if (event.kind === 'buy') {
       const { item } = event
-      if ((item === 'arch' || item === 'bench') && decorations.has(item)) continue
+      if (!isTreat(item) && decorations.has(item)) continue
       // Concurrent offline purchases can compete for the same coins.
       if (coins < SHOP[item].cost) { rejected++; continue }
-      if (item === 'arch' || item === 'bench') {
-        decorations.add(item)
-      } else stock[item]++
+      if (isTreat(item)) stock[item]++
+      else decorations.add(item)
       coins -= SHOP[item].cost
       continue
     }

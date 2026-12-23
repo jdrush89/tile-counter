@@ -7,6 +7,7 @@
 .garden-scene[data-time="night"] .garden-ornament { filter: brightness(0.72); }
 .garden-bench { left: 50cqw; width: clamp(4rem, 14cqw, 9rem); }
 .garden-arch { left: 85cqw; width: clamp(4.5rem, 15cqw, 11rem); }
+.garden-treehouse { left: 288cqw; width: clamp(9rem, 20cqw, 17rem); }
 .garden-trophies {
   left: 30cqw;
   display: flex;

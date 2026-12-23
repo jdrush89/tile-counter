@@ -269,6 +269,8 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       '--facing': facing,
       '--jump': swim > 0 ? 0 : getGardenJump(motion),
       '--rise': `${rise}px`,
+      // Tall perches like the tree house take a moment to climb.
+      '--climb': `${180 + Math.max(0, rise - 60) * 4}ms`,
       // Sleepers float rather than sink.
       '--swim': action === 'sleep' ? swim * 0.3 : swim,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
