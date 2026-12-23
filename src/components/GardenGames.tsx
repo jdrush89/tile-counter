@@ -59,8 +59,34 @@ export function TreatIcon({ item }: { item: Treat }) {
   </svg>
 }
 
-// In the garden, animals can climb onto the bench and sit on it.
+// In the garden, animals can climb onto the bench and the tree house deck and sit there.
 function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
+  if (item === 'treehouse') return (
+    <svg viewBox="0 0 160 200" aria-label={SHOP.treehouse.name} role="img" strokeLinejoin="round" strokeLinecap="round"
+      {...seat && { 'data-garden-seat': 0.45, 'data-garden-seat-inset': 0.1 }}>
+      <g fill="#4f8f3a">
+        <circle cx="40" cy="54" r="30" /><circle cx="80" cy="34" r="32" /><circle cx="120" cy="52" r="30" />
+        <circle cx="20" cy="92" r="18" /><circle cx="140" cy="92" r="18" />
+      </g>
+      <g fill="#6aab48"><circle cx="58" cy="30" r="17" /><circle cx="106" cy="32" r="16" /></g>
+      <path d="M64 200c6-20 8-50 8-130h16c0 80 2 110 8 130Z" fill="#7a5038" stroke="#4d3122" strokeWidth="3" />
+      <path d="M72 158 30 119m58 39 42-39" stroke="#6b4630" strokeWidth="5" fill="none" />
+      <path d="M36 62h88v48H36z" fill="#c99560" stroke="#6b4528" strokeWidth="2.5" />
+      <path d="M38 74h84M38 86h84M38 98h84" stroke="#a8784a" strokeWidth="1.5" />
+      <path d="M48 72h18v16H48z" fill="#8fd3f0" stroke="#6b4528" strokeWidth="2.5" />
+      <path d="M57 72v16M48 80h18" stroke="#6b4528" strokeWidth="2" />
+      <path d="M96 110V86a8 8 0 0 1 16 0v24Z" fill="#7a4b2e" stroke="#5b3a24" strokeWidth="2.5" />
+      <circle cx="108" cy="99" r="1.6" fill="#f2c45a" />
+      <path d="M26 67 80 33l54 34Z" fill="#c0503c" stroke="#7d2e22" strokeWidth="3" />
+      <path d="M44 56h72M62 45h36" stroke="#9c3a2c" strokeWidth="2" />
+      <path d="M16 110h128v9H16z" fill="#b07a4c" stroke="#5b3a24" strokeWidth="2.5" />
+      <path d="M20 119q-4 40 2 81m12-81q-4 40 2 81" stroke="#b99a68" strokeWidth="2" fill="none" />
+      <path d="M19 136h14m-13 18h14m-13 18h14m-12 18h14" stroke="#8a6a44" strokeWidth="2.5" />
+      <path d="M122 200l4-81m12 81 4-81" stroke="#8a5a36" strokeWidth="3.5" />
+      <path d="M123 188h16m-15-14h15m-14-14h15m-14-14h15m-14-14h15" stroke="#a06c42" strokeWidth="3" />
+      <g fill="#4f8f3a"><circle cx="28" cy="64" r="10" /><circle cx="134" cy="66" r="9" /></g>
+    </svg>
+  )
   return item === 'bench' ? (
     <svg viewBox="0 0 120 66" aria-label={SHOP.bench.name} role="img" strokeLinejoin="round"
       {...seat && { 'data-garden-seat': 0.42, 'data-garden-seat-inset': 0.03 }}>
@@ -145,7 +171,7 @@ function GardenShop({ progress, recordEvent }: GameProps) {
     </section>
     <section>
       <h3 className="font-semibold">Decorations</h3>
-      <p className="text-muted-foreground">Placed in the meadow when you buy them.</p>
+      <p className="text-muted-foreground">Placed in the Garden when you buy them. The tree house goes in the forest.</p>
       {DECORATIONS.map(item => {
         const { name, cost } = SHOP[item]
         return <div className="shop-row" key={item}>

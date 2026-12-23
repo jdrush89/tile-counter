@@ -441,7 +441,7 @@
   z-index: 2;
   width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
   translate: calc(-100% * var(--position)) calc(var(--swim, 0) * 45% - var(--jump) * clamp(1.25rem, 5cqh, 3rem));
-  transition: bottom 180ms ease-out;
+  transition: bottom var(--climb, 180ms) ease-out;
 }
 .garden-ripple {
   position: absolute;
