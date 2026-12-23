@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
-import { courtGardenPets, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
+import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
 import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
@@ -236,7 +236,7 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim: depth }: {
   state: GardenPet
   motion: GardenActivity
   now: number
@@ -255,12 +255,15 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   const genderSymbol = gender === 'female' ? '♀' : '♂'
   // A carried animal's legs flop against the swing.
   const phase = carried ? Math.round(-carried.angle * facing * 6) / 4
-    : action === 'walk' || action === 'run' ? Math.floor(stride * 4) / 4 : 0
+    : action === 'walk' || action === 'run' || action === 'fly' ? Math.floor(stride * 4) / 4 : 0
   const pose = action === 'sleep' ? action : action === 'sit' && !carried ? action : undefined
   const sprite = useMemo(() => renderAnimal(state.animalId, phase, pose, state.paletteId),
     [renderAnimal, state.animalId, state.paletteId, phase, pose])
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
   const flop = carried ? Math.max(-16, Math.min(16, -carried.spin * 2.5)) : 0
+  const flight = getGardenFlight(motion)
+  // A flier over the pond only touches the water as it takes off or lands.
+  const swim = depth * Math.max(0, 1 - flight / 0.12)
 
   return (
     <div className="garden-walker" data-walker={id} data-action={action} data-carried={carried?.state} data-swimming={swim > 0 && !carried} style={{
@@ -268,6 +271,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       '--position': x,
       '--facing': facing,
       '--jump': swim > 0 ? 0 : getGardenJump(motion),
+      '--fly': flight,
       '--rise': `${rise}px`,
       // Tall perches like the tree house take a moment to climb.
       '--climb': `${180 + Math.max(0, rise - 60) * 4}ms`,
@@ -378,9 +382,10 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
     const saved = new Map(previous.current.map(pet => [pet.id, pet]))
     const roster = new Map(pets.map(({ id, pet }) => [id, pet]))
     const sleeping = new Set(pets.filter(({ id, pet }) => id !== holding && id !== happy && isGardenBedtime(pet.animalId, time)).map(({ id }) => id))
-    previous.current = pets.map(({ id }, index) => {
+    previous.current = pets.map(({ id, pet }, index) => {
       const start = startGardenActivity(id, index, id === entering)
-      return setGardenSleep(saved.get(id) ?? { ...start, x: start.x / GARDEN_WIDTH }, sleeping.has(id))
+      const activity = setGardenSleep(saved.get(id) ?? { ...start, x: start.x / GARDEN_WIDTH }, sleeping.has(id))
+      return { ...activity, flies: canGardenFly(pet.animalId) }
     })
     setMotion(previous.current)
     if (!pets.length) return

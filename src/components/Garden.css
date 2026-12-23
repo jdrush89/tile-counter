@@ -119,6 +119,8 @@
   --garden-walk-edge: calc(var(--garden-outside-width) + var(--garden-gate-width) + 0.25rem);
   --garden-walk-end: max(0.5rem, env(safe-area-inset-right));
   --garden-pond-width: clamp(12rem, 44cqw, 34rem);
+  /* Fliers cruise up to this high, staying clear of the buttons along the top. */
+  --garden-flight-height: max(4rem, calc(100cqh - var(--garden-ground-height) - 13rem));
   --garden-pond-depth: min(calc(var(--garden-ground-height) * 0.62), 6.5rem, calc(var(--garden-pond-width) * 0.3));
   position: absolute;
   inset: 0;
@@ -440,7 +442,7 @@
   bottom: calc(var(--garden-ground-height) + var(--rise, 0px));
   z-index: 2;
   width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
-  translate: calc(-100% * var(--position)) calc(var(--swim, 0) * 45% - var(--jump) * clamp(1.25rem, 5cqh, 3rem));
+  translate: calc(-100% * var(--position)) calc(var(--swim, 0) * 45% - var(--jump) * clamp(1.25rem, 5cqh, 3rem) - var(--fly, 0) * var(--garden-flight-height));
   transition: bottom var(--climb, 180ms) ease-out;
 }
 .garden-ripple {
