@@ -29,7 +29,7 @@ const NOISES = [
   'Hoo hoo!', 'Rrrrow!', 'Roar!', 'Screech!', 'Gloob!', 'Bloop!',
   'Chitter!', 'Rumble!', 'Hss-rawr!', 'Grrr...', 'RAWR!', 'Grunt!',
   'Blub!', 'Chomp!', 'Woooo!', 'Squeak!', 'Schlurp!', 'Achoo!',
-  'Fizz!', 'Honk!', 'Glub!', 'Clack!', 'Neigh!', 'Snuffle!', 'Munch munch!',
+  'Fizz!', 'Honk!', 'Glub!', 'Clack!', 'Neigh!', 'Snuffle!', 'Munch munch!', 'Plip!',
 ]
 
 export function getGardenNoise(animalId: number) {

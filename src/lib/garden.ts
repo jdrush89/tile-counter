@@ -139,6 +139,7 @@ export const GARDEN_SPECIES = [
   [256, 8, 26], [72, 3, 9], [37, 2, 8], [31, 1, 4], [58, 2, 8],
   [163, 5, 17], [64, 3, 10], [49, 2, 7], [151, 5, 16], [113, 4, 13],
   [42, 2, 6],
+  [92, 3, 10],
 ] as const
 
 export function getGardenGrowth(pet: GardenPet, now: number) {

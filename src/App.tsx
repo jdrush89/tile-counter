@@ -1667,6 +1667,44 @@ function CrawlingCaterpillar({ legPhase, seated, sleeping }: AnimalSpriteProps) 
   )
 }
 
+function RunningPlatypus({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const legSwing = Math.sin(legPhase) * 26
+  const tailWag = Math.sin(legPhase * 0.8) * 8
+  const bob = Math.abs(Math.sin(legPhase)) * 1.2
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 8) rotate(8 25 27)' : seated ? 'translate(0 6) rotate(-10 25 27)' : undefined}>
+      <path d={`M13 26 Q8 ${23 + tailWag * 0.15} 4 ${20 + tailWag * 0.4} Q1 ${25 + tailWag * 0.55} 5 31 Q9 30 16 29 Z`}
+        transform={sleeping ? 'translate(0 3)' : undefined} fill="white" fillOpacity="0.8" />
+      <g transform={sleeping ? 'translate(0 3)' : seated ? undefined : `translate(0 ${-bob})`}>
+        <ellipse cx="25" cy="25" rx="15" ry="10" fill="white" fillOpacity="0.9" />
+        <path d="M14 20 Q9 17 8 14 M18 18 Q14 14 13 12" stroke="white" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+        <g transform={`rotate(${sleeping ? 78 : seated ? -55 : legSwing}, 17, 29)`}>
+          <path d="M17 28 L15 36" stroke="white" strokeWidth="3" strokeLinecap="round" />
+          <path d="M15 36 Q12 39 10 37 M15 36 Q15 40 17 38 M15 36 Q19 39 20 36" stroke="oklch(0.73 0.16 45)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+        </g>
+        <g transform={`rotate(${sleeping ? -78 : seated ? 55 : -legSwing}, 29, 29)`}>
+          <path d="M29 28 L31 36" stroke="white" strokeWidth="3" strokeLinecap="round" />
+          <path d="M31 36 Q28 39 26 37 M31 36 Q31 40 33 38 M31 36 Q35 39 36 36" stroke="oklch(0.73 0.16 45)" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+        </g>
+        <g transform={`rotate(${sleeping ? 72 : seated ? -48 : -legSwing}, 21, 28)`}>
+          <path d="M21 27 L20 33" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
+          <ellipse cx="20" cy="34" rx="3" ry="1.2" fill="white" fillOpacity="0.8" />
+        </g>
+        <g transform={`rotate(${sleeping ? -72 : seated ? 48 : legSwing}, 29, 28)`}>
+          <path d="M29 27 L30 33" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
+          <ellipse cx="30" cy="34" rx="3" ry="1.2" fill="white" fillOpacity="0.8" />
+        </g>
+        <ellipse cx="39" cy="20" rx="6" ry="6.5" fill="white" fillOpacity="0.85" />
+        <path d="M42 19 Q49 17 54 20 Q51 24 42 23 Z" fill="oklch(0.73 0.16 45)" stroke="oklch(0.56 0.12 45)" strokeWidth="0.8" />
+        {!sleeping && <circle cx="40" cy="18" r="2.1" fill="oklch(0.25 0 0)" fillOpacity="0.55" />}
+        <SpriteEye sleeping={sleeping} cx="40" cy="18" r="1.15" />
+        <path d="M36 13 Q34 10 36 8 M40 12 Q41 9 43 8" stroke="white" strokeWidth="1.7" fill="none" strokeLinecap="round" opacity="0.8" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
 // Indexed by animal ID, independent of the order in the picker.
 const ANIMAL_SPRITES = [
   RunningDog, RunningCat, RunningBunny, RunningBird, RunningSnake,
@@ -1674,7 +1712,7 @@ const ANIMAL_SPRITES = [
   RunningCthulhu, RunningBanana, RunningSquirrel, RunningSasquatch, RunningLizardKing,
   RunningZombie, RunningTRex, RunningAlligator, SwimmingAnglerfish, SwimmingShark,
   SwimmingWhale, RunningMouse, RunningSnail, RunningGerm, RunningBeer,
-  RunningWalrus, SwimmingBlobfish, RunningDice, RunningUnicorn, RunningAnteater, CrawlingCaterpillar,
+  RunningWalrus, SwimmingBlobfish, RunningDice, RunningUnicorn, RunningAnteater, CrawlingCaterpillar, RunningPlatypus,
 ]
 
 function RunningAnimal({ variant, legPhase, pose, paletteId = variant }: {
