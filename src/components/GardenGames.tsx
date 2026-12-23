@@ -59,9 +59,11 @@ export function TreatIcon({ item }: { item: Treat }) {
   </svg>
 }
 
-function Ornament({ item }: { item: Decoration }) {
+// In the garden, animals can climb onto the bench and sit on it.
+function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
   return item === 'bench' ? (
-    <svg viewBox="0 0 120 66" aria-label={SHOP.bench.name} role="img" strokeLinejoin="round">
+    <svg viewBox="0 0 120 66" aria-label={SHOP.bench.name} role="img" strokeLinejoin="round"
+      {...seat && { 'data-garden-seat': 0.42, 'data-garden-seat-inset': 0.03 }}>
       <path d="M19 6v39l-5 19m88-58v39l5 19M6 32v12h108V32" stroke="#394746" strokeWidth="6" fill="none" />
       <path d="M6 3h108v11H6zM6 17h108v11H6zM3 38h114v9H3z" fill="#e39247" stroke="#804524" strokeWidth="3" />
       <path d="M10 6h100M10 20h100M7 41h106" stroke="#ffce80" strokeWidth="2" />
@@ -85,7 +87,7 @@ const metals = ['#df9255', '#dce6ec', '#ffd447', '#a9f1db', '#8fe1ff']
 export function GardenAwards({ progress }: { progress: GardenProgress }) {
   return <>
     {DECORATIONS.map(item => progress.decorations.has(item) &&
-      <div key={item} className={`garden-ornament garden-${item}`}><Ornament item={item} /></div>)}
+      <div key={item} className={`garden-ornament garden-${item}`}><Ornament item={item} seat /></div>)}
     {progress.trophies.length > 0 && <div className="garden-ornament garden-trophies" aria-label="Garden trophies">
       {TIERS.map((tier, i) => {
         const count = progress.trophies.filter(result => result.tier === i).length

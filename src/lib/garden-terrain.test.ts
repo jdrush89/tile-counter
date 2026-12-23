@@ -1,0 +1,34 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { riseAt, seatsFor, swimAt, walkerCenter, walkerPosition, type GardenTerrain } from './garden-terrain.ts'
+
+const terrain: GardenTerrain = {
+  edge: 100, width: 1000, ground: 400,
+  fountain: { center: 500, width: 180 },
+  seats: [{ left: 700, right: 800, height: 30 }],
+  pond: { left: 900, right: 1100 },
+}
+
+test('walker positions map to centres within the track and back', () => {
+  assert.equal(walkerCenter(terrain, 0, 60), 130)
+  assert.equal(walkerCenter(terrain, 1, 60), 1070)
+  assert.equal(walkerPosition(terrain, walkerCenter(terrain, 0.37, 60), 60), 0.37)
+  assert.equal(walkerPosition(terrain, 5000, 60), 1)
+})
+
+test('the fountain tiers and bench seats raise animals; the pond deepens past its banks', () => {
+  assert.equal(riseAt(terrain, 500), 48)
+  assert.equal(riseAt(terrain, 530), 18)
+  assert.equal(riseAt(terrain, 600), 0)
+  assert.equal(riseAt(terrain, 750), 30)
+  assert.equal(swimAt(terrain, 850), 0)
+  assert.equal(swimAt(terrain, 920), 0.5)
+  assert.equal(swimAt(terrain, 1000), 1)
+  assert.equal(swimAt(terrain, 1090), 0.25)
+})
+
+test('seats are centred under the animal and reachable from nearby', () => {
+  const [seat] = seatsFor(terrain, 60)
+  assert.ok(Math.abs(walkerCenter(terrain, seat.position, 60) - 750) < 1e-9)
+  assert.ok(seat.reach > 0 && walkerCenter(terrain, seat.position + seat.reach, 60) <= 800)
+})

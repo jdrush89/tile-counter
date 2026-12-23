@@ -68,3 +68,19 @@ test('courting lovers run to either side of the nest and then face each other; s
   assert.deepEqual(court, { pets, met: true })
   assert.equal(courtGardenPets([pets[1]], ['her', 'him'], 0.4, 0.1, true).met, true)
 })
+
+test('animals walk over to a seat, stop on it, and sit down', () => {
+  const seats = new Map([['pet', [{ position: 0.5, reach: 0.02 }]]])
+  const resting = { ...startGardenActivity('pet', 0, true), x: 0.2, facing: -1 as const, action: 'look' as const, elapsed: 1, duration: 1 }
+  const [seeking] = stepGardenActivity([resting], 0.01, unpaused, false, () => 0, seats)
+  assert.equal(seeking.action, 'walk')
+  assert.equal(seeking.facing, 1)
+  assert.equal(seeking.seeking, 0.5)
+  let pet = seeking
+  for (let step = 0; step < 10 && pet.action === 'walk'; step++) [pet] = stepGardenActivity([pet], 1, unpaused, false, () => 0.99, seats)
+  assert.equal(pet.action, 'sit')
+  assert.equal(pet.x, 0.5)
+  assert.equal(pet.seeking, undefined)
+  const [stays] = stepGardenActivity([pet], 1, unpaused, false, () => 0.99, seats)
+  assert.equal(stays.x, 0.5)
+})
