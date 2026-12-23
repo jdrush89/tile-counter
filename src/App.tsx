@@ -3022,7 +3022,7 @@ function SnapshotsDialog({
   onRestoreSnapshot: (data: AppData) => void
   userId: string
 }) {
-  const [snapshots, setSnapshots] = useStorage<Snapshot[]>(`snapshots-${userId}`, [])
+  const [snapshots, setSnapshots] = useStorage<Snapshot[]>(`snapshots-${userId}`, [], true)
   const currentSnapshots = snapshots ?? []
   
   const [newSnapshotName, setNewSnapshotName] = useState('')
@@ -3304,7 +3304,7 @@ function SnapshotsDialog({
 }
 
 function useTheme() {
-  const [theme, setTheme, isLoaded] = useStorage<ThemeMode>('theme-mode', 'dark')
+  const [theme, setTheme, isLoaded] = useStorage<ThemeMode>('theme-mode', 'dark', true)
   
   useEffect(() => {
     if (!isLoaded) return
@@ -3363,11 +3363,11 @@ function SettingsMenu({
 }
 
 function TallyApp({ deviceId, account, openAccount, theme, setTheme }: { deviceId: string; account: { id: string; email?: string } | null; openAccount: () => void; theme: ThemeMode; setTheme: (theme: ThemeMode) => void }) {
-  const [guestTallies, setGuestTallies, talliesLoaded] = useStorage<Tally[]>(`tallies-${deviceId}`, [])
-  const [purchasedAnimals, setPurchasedAnimals, purchasedAnimalsLoaded] = useStorage<number[]>(`purchased-animals-${deviceId}`, [])
-  const [guestEvents, setGuestEvents, tallyEventsLoaded] = useStorage<TallyEvent[]>(`tally-events-${deviceId}`, [])
-  const [guestNotes, setGuestNotes, dailyTallyNotesLoaded] = useStorage<DailyTallyNote[]>(`daily-tally-notes-${deviceId}`, [])
-  const [guestGarden, setGuestGarden, guestGardenLoaded] = useStorage<GardenState | null>(`garden-${deviceId}`, null)
+  const [guestTallies, setGuestTallies, talliesLoaded] = useStorage<Tally[]>(`tallies-${deviceId}`, [], !account)
+  const [purchasedAnimals, setPurchasedAnimals, purchasedAnimalsLoaded] = useStorage<number[]>(`purchased-animals-${deviceId}`, [], true)
+  const [guestEvents, setGuestEvents, tallyEventsLoaded] = useStorage<TallyEvent[]>(`tally-events-${deviceId}`, [], !account)
+  const [guestNotes, setGuestNotes, dailyTallyNotesLoaded] = useStorage<DailyTallyNote[]>(`daily-tally-notes-${deviceId}`, [], !account)
+  const [guestGarden, setGuestGarden, guestGardenLoaded] = useStorage<GardenState | null>(`garden-${deviceId}`, null, !account)
   const [guestGame, setGuestGame, guestGameLoaded] = useStorage<GameEvent[]>(`garden-game-${deviceId}`, [], !account)
   const accountSync = useAccountSync(account?.id ?? null, deviceId)
   const game = account ? accountSync.data?.gardenGame : guestGame
