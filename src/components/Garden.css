@@ -191,7 +191,11 @@
   position: absolute;
   bottom: var(--garden-ground-height);
 }
-.garden-fountain { left: 47%; width: clamp(7rem, 19cqw, 16rem); translate: -50% 0; }
+.garden-fountain {
+  left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * 0.43);
+  width: clamp(7rem, 11cqw, 11rem);
+  translate: -50% 0;
+}
 .garden-fountain-stone { fill: #b6b8bf; stroke: #717b8b; stroke-width: 2; }
 .garden-fountain-water { fill: #61cbea; stroke: #75899f; stroke-width: 3; }
 .garden-fountain-spray, .garden-fountain-ripple { fill: none; stroke: #dcf8ff; stroke-width: 3; stroke-linecap: round; }
@@ -345,9 +349,10 @@
 .garden-walker {
   position: absolute;
   left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * var(--position));
-  bottom: var(--garden-ground-height);
+  bottom: calc(var(--garden-ground-height) + var(--fountain-rise, 0px));
   width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
   translate: calc(-100% * var(--position)) calc(-1 * var(--jump) * clamp(1.25rem, 5cqh, 3rem));
+  transition: bottom 180ms ease-out;
 }
 
 .garden-animal {
@@ -575,5 +580,6 @@ button.garden-slot[aria-pressed="true"], button.garden-slot:focus-visible {
   .garden-scene { transition: none; }
   .garden-walker {
     translate: calc(-100% * var(--position)) 0;
+    transition: none;
   }
 }

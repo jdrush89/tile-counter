@@ -92,6 +92,34 @@ function clampGardenLeft(left: number, zoom: number) {
   return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
 }
 
+function fountainRiseAt(residents: HTMLDivElement | null) {
+  const scene = residents?.closest<HTMLElement>('.garden-scene')
+  const fountain = scene?.querySelector<SVGSVGElement>('.garden-fountain')
+  const gate = scene?.querySelector<HTMLElement>('.garden-gate')
+  if (!residents || !scene || !fountain || !gate || !residents.clientWidth) return () => 0
+
+  const areaRect = residents.getBoundingClientRect()
+  const fountainRect = fountain.getBoundingClientRect()
+  const gateRect = gate.getBoundingClientRect()
+  const scale = areaRect.width / residents.clientWidth
+  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const leftEdge = (gateRect.left + gateRect.width - areaRect.left) / scale + rootFontSize * 0.25
+  const fountainLeft = (fountainRect.left - areaRect.left) / scale
+  const center = fountainLeft + fountain.clientWidth / 2
+  const trackWidth = (center - leftEdge) / 0.43
+  if (trackWidth <= 0 || !scale) return () => 0
+  const centerPosition = (center - leftEdge) / trackWidth
+  const halfWidth = fountain.clientWidth / (2 * trackWidth)
+  return (position: number) => {
+    const offset = Math.abs(position - centerPosition) / halfWidth
+    return offset <= 0.235
+      ? fountain.clientWidth * (48 / 180)
+      : offset <= 0.456
+        ? fountain.clientWidth * (18 / 180)
+        : 0
+  }
+}
+
 function GardenSky() {
   return (
       <svg className="garden-sky" viewBox="0 0 800 240" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
@@ -114,16 +142,16 @@ function GardenLandscape() {
         <svg className="garden-plants" viewBox="0 0 800 88" preserveAspectRatio="none">
           <path className="garden-grass" d="M28 34l-6-10m6 10 5-13m35 42 5-9m91-25 2-11m-2 11-7-7m121 36 7-11m-7 11-5-7m104-19 6-12m96 40-6-9m6 9 5-12m71-30 6-10m116 37-6-9m6 9 5-13m72-16 7-9" />
           <path className="garden-stems" d="M105 46V19m0 20-10-8m10 5 10-9m99 44V48m0 17 10-8m124-14V21m0 16-10-8m252 35V35m0 22-10-8m10 4 10-9m132-3V19m0 16-10-8" />
-          <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" />
+          <path className="garden-flowers" d="M105 18h.1m109 29h.1m134-27h.1m242 14h.1m142-16h.1" vectorEffect="non-scaling-stroke" />
         </svg>
       </div>
       <div className="garden-gate" />
-      <svg className="garden-fountain" viewBox="0 0 180 140">
-        <path className="garden-fountain-spray" d="M90 73V16M89 30Q64 6 46 51M91 30q25-24 43 21M89 34Q47 15 32 91m59-57q42-19 57 57M46 59v8m88-8v8" />
-        <path className="garden-fountain-stone" d="M72 105l8-40h20l8 40ZM65 62h50q-5 16-25 16T65 62ZM14 101h152q-8 35-76 35T14 101Z" />
-        <ellipse className="garden-fountain-water" cx="90" cy="101" rx="76" ry="15" />
-        <path className="garden-fountain-stone" d="M75 98l5-25h20l5 25q-15 9-30 0Z" />
-        <path className="garden-fountain-ripple" d="M28 103q62 18 123 0M51 99q7-3 15-3m50 0q8 0 15 3" />
+      <svg className="garden-fountain" viewBox="0 0 180 130">
+        <path className="garden-fountain-spray" d="M90 76V20M89 36Q64 10 46 57M91 36q25-26 43 21M89 40Q47 20 32 94m59-54q42-20 57 54" />
+        <path className="garden-fountain-stone" d="M45 60h90q-5 21-45 21T45 60Z" />
+        <ellipse className="garden-fountain-water" cx="90" cy="60" rx="44" ry="7" />
+        <path className="garden-fountain-stone" d="M48 82h84v8H48zM66 90h48l-8 22H74zM8 112h164v18H8z" />
+        <path className="garden-fountain-ripple" d="M56 62q34 8 68 0m-87 55h106" />
       </svg>
       <div className="garden-forest">
         {[[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78],
@@ -139,7 +167,7 @@ function GardenLandscape() {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnimal }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnimal, fountainRise }: {
   state: GardenPet
   motion: GardenActivity
   now: number
@@ -147,6 +175,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnima
   treat?: GardenTreated
   inspected: boolean
   renderAnimal: RenderAnimal
+  fountainRise: number
 }) {
   const { id, action, x, facing, stride } = motion
   const growth = getGardenGrowth(state, now)
@@ -164,6 +193,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, renderAnima
       '--position': x,
       '--facing': facing,
       '--jump': getGardenJump(motion),
+      '--fountain-rise': `${fountainRise}px`,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
     } as CSSProperties}>
       <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} data-treated={Boolean(treat)} role="button"
@@ -208,6 +238,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
   const [food, setFood] = useState<GardenFood[]>([])
   const foodRef = useRef<GardenFood[]>([])
   const nextFoodId = useRef(0)
+  const fountainRise = fountainRiseAt(area.current)
 
   function dropFood(event: MouseEvent<HTMLDivElement>) {
     if (!feeding || event.detail === 0 || !foodLayer.current ||
@@ -286,7 +317,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, treated, i
         if (resident?.id !== activity.id) return null
         return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
           happy={happy === activity.id} treat={treated?.id === activity.id ? treated : undefined}
-          inspected={inspected === activity.id} renderAnimal={renderAnimal} />
+          inspected={inspected === activity.id} renderAnimal={renderAnimal} fountainRise={fountainRise(activity.x)} />
       })}
     </div>
   )

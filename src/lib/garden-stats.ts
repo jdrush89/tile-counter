@@ -40,6 +40,7 @@ export const GARDEN_BASE_AFFINITIES = [
   [78, 71, 86, 76, 81, 95, 90, 36, 67], // Unicorn
   [57, 70, 73, 90, 54, 73, 46, 29, 68], // Anteater
   [8, 42, 63, 64, 20, 83, 15, 2, 69], // Caterpillar
+  [42, 74, 75, 85, 61, 78, 38, 88, 24], // Platypus
 ] as const satisfies readonly Profile[]
 
 export function assignGardenStats(animalId: number, identity: string, allowPerks = true): GardenStats {

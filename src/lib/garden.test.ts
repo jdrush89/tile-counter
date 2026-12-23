@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { GARDEN_ANIMALS } from './animals.ts'
+import { ANIMAL_OPTIONS, DAILY_ANIMALS, GARDEN_ANIMALS } from './animals.ts'
 import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenCare, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, mergeGardenAdoptions, validateGardenName, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
@@ -9,6 +9,14 @@ test('starter draw offers three distinct labeled species without changing the ca
   assert.equal(new Set(drawGardenEggs(GARDEN_ANIMALS, () => 0.6).map(animal => animal.id)).size, 3)
   assert.equal(GARDEN_ANIMALS.length, GARDEN_SPECIES.length)
   assert.equal(GARDEN_ANIMALS.every(({ id }) => Boolean(GARDEN_SPECIES[id])), true)
+})
+
+test('Platypus is available in the animal pickers and has a garden species profile', () => {
+  const platypus = GARDEN_ANIMALS.find(animal => animal.name === 'Platypus')
+  assert.deepEqual(platypus, { id: 31, name: 'Platypus', unlockAt: 0 })
+  assert.ok(ANIMAL_OPTIONS.some(animal => animal.id === platypus.id))
+  assert.ok(DAILY_ANIMALS.some(animal => animal.id === platypus.id))
+  assert.ok(GARDEN_SPECIES[platypus.id])
 })
 
 test('a pet ages while away and reaches each stage at its own exact threshold', () => {

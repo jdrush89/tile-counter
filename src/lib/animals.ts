@@ -10,6 +10,7 @@ const BASE_ANIMALS = [
   { id: 24, name: 'Beer', unlockAt: 0 },
   { id: 25, name: 'Walrus', unlockAt: 0 },
   { id: 26, name: 'Blobfish', unlockAt: 0 },
+  { id: 31, name: 'Platypus', unlockAt: 0 },
 ]
 
 export const UNLOCKABLE_ANIMALS = [
