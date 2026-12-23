@@ -18,6 +18,7 @@ const WALK_SPEED = 0.11
 const RUN_SPEED = 0.28
 const CHAT_DISTANCE = 0.27
 const CHAT_DURATION = 2.2
+export const COURTING_GAP = 0.025
 const DURATIONS = {
   walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85],
 } as const
@@ -107,4 +108,31 @@ export function stepGardenActivity(
     next[i] = { ...pet, action, facing, elapsed: 0, duration: min + random() * (max - min), partner: undefined }
   }
   return next
+}
+
+// Two lovers run to either side of the nest, then face each other. Sleepers mate where they lie.
+export function courtGardenPets(
+  pets: readonly GardenActivity[], pair: readonly [string, string], nest: number, dt: number, reduced: boolean,
+): { pets: GardenActivity[]; met: boolean } {
+  const lovers = pair.map(id => pets.find(pet => pet.id === id))
+  if (!lovers[0] || !lovers[1]) return { pets: [...pets], met: true }
+  const [left, right] = lovers[0].x <= lovers[1].x ? lovers : [lovers[1], lovers[0]]
+  const spots = new Map([[left!.id, Math.max(0, nest - COURTING_GAP)], [right!.id, Math.min(1, nest + COURTING_GAP)]])
+  const asleep = left!.action === 'sleep' || right!.action === 'sleep'
+  let met = true
+  const next = pets.map(pet => {
+    const spot = spots.get(pet.id)
+    if (spot === undefined || asleep) return pet
+    const gap = spot - pet.x
+    const step = reduced ? Math.abs(gap) : RUN_SPEED * dt
+    if (Math.abs(gap) > step) {
+      met = false
+      const x = pet.x + Math.sign(gap) * step
+      return { ...pet, x, action: 'run' as const, facing: gap > 0 ? 1 as const : -1 as const,
+        stride: pet.stride + step * 64, elapsed: 0, duration: 1, partner: undefined }
+    }
+    return { ...pet, x: spot, action: 'look' as const, facing: pet.id === left!.id ? 1 as const : -1 as const,
+      elapsed: 0, duration: 1.4, partner: undefined }
+  })
+  return { pets: next, met }
 }

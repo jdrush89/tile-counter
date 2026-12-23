@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from './account-data.ts'
-import { getGardenPetStats, type PetGarden } from './garden.ts'
+import { GARDEN_DAY_MS, getGardenPetStats, layGardenEgg, type PetGarden } from './garden.ts'
 import {
-  abilities, contestPlaces, contestSeed, countingCoins, enterCompetition, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
+  abilities, contestPlaces, contestSeed, countingCoins, enterCompetition, findGardenMates, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
   petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
 } from './garden-game.ts'
 import { getHistoryDateKey } from './history.ts'
@@ -175,4 +175,37 @@ test('extra entries skip the daily limit but still pay, train and merge by their
   const again = enterCompetition(garden, 'starter', progress, noon + 9, { id: 'extra-2', sport: 'Fighting' })!
   assert.equal(again.tier, prize(extra).place === 1 ? 1 : 0)
   assert.equal(mergeGameEvents([extra], [{ ...again, at: extra.at }]).length, 2)
+})
+
+test('love biscuits last until a female and a male mate, and they wait while the nest is busy', () => {
+  const lovers: PetGarden = { ...garden, gender: 'female', adopted: [{ ...garden.adopted![0], gender: 'male' }, { animalId: 3, hatchedAt: 345, name: 'Peep', visitDay: 4, gender: 'female' }] }
+  const her = petKey(lovers, 'starter')
+  const him = petKey(lovers, '2')
+  const bought: GameEvent[] = [credit, ...['a', 'b', 'c'].map((id, i) => ({ kind: 'buy' as const, at: noon + i, id, item: 'love' as const }))]
+  const first = giveTreat(gardenProgress(bought), her, 'love', noon + 10, 'x')
+  assert.ok('event' in first)
+  const smitten = gardenProgress([...bought, first.event])
+  assert.equal(smitten.love.get(her), noon + 10)
+  assert.equal(abilities(getGardenPetStats(lovers, 1), smitten.training.get(her), noon + 11).power.bonus, 0)
+  assert.deepEqual(giveTreat(smitten, her, 'love', noon + 20, 'y'), { refused: 'active' })
+  assert.equal(findGardenMates(lovers, smitten, noon + 20, 'm'), undefined)
+
+  const second = giveTreat(smitten, him, 'love', noon + 30, 'z')
+  assert.ok('event' in second)
+  const paired = gardenProgress([...bought, first.event, second.event])
+  const busy = layGardenEgg(lovers, { id: 'egg:old', laidAt: noon, animalId: 3, paletteId: 3, gender: 'male', stats: getGardenPetStats(lovers, 1), rubs: [] })
+  assert.ok(busy?.kind === 'pet')
+  assert.equal(findGardenMates(busy, paired, noon + GARDEN_DAY_MS - 1, 'm'), undefined)
+
+  const match = findGardenMates(lovers, paired, noon + 40, 'm', () => 0)
+  assert.ok(match)
+  assert.deepEqual([match.mother, match.father], ['starter', '2'])
+  assert.deepEqual(match.event, { kind: 'mate', at: noon + 40, id: 'm', pets: [her, him] })
+  assert.equal(match.egg.animalId, lovers.animalId)
+  assert.equal(match.egg.paletteId, lovers.adopted![0].animalId)
+  assert.ok(gameEventSchema.safeParse(match.event).success)
+  const after = gardenProgress(mergeGameEvents([...bought, first.event, second.event, match.event], [match.event]))
+  assert.equal(after.love.size, 0)
+  assert.equal(after.stock.love, 1)
+  assert.ok('event' in giveTreat(after, her, 'love', noon + 50, 'again'))
 })

@@ -169,6 +169,11 @@ export function tryGardenBreeding(garden: PetGarden, now: number, random = Math.
   if (!mothers.length || !fathers.length || random() >= 0.02) return
   const mother = mothers[Math.floor(random() * mothers.length)].pet
   const father = fathers[Math.floor(random() * fathers.length)].pet
+  return breedGardenPair(garden, mother, father, now, random)
+}
+
+export function breedGardenPair(garden: PetGarden, mother: GardenPet, father: GardenPet, now: number, random = Math.random): GardenBrood | undefined {
+  if (!canLayGardenEgg(garden, now)) return
   const [type, donor] = random() < 0.5 ? [mother, father] : [father, mother]
   const id = `egg:${crypto.randomUUID()}`
   const stats = assignGardenStats(type.animalId, id, false)
@@ -184,6 +189,11 @@ export function tryGardenBreeding(garden: PetGarden, now: number, random = Math.
 
 function canLayGardenEgg(garden: PetGarden, at: number) {
   return !garden.broods?.some(brood => !brood.child || at - brood.laidAt < GARDEN_DAY_MS)
+}
+
+// Every egg hatches within a day of being laid, so the nest is free a day after the newest one.
+export function getNextGardenEggTime(garden: PetGarden) {
+  return Math.max(0, ...(garden.broods ?? []).map(brood => brood.laidAt + GARDEN_DAY_MS))
 }
 
 export function layGardenEgg(garden: GardenState | undefined, egg: GardenBrood) {
