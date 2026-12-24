@@ -5,13 +5,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { getGardenPetStats, getGardenResidents, type PetGarden } from '@/lib/garden'
 import {
-  abilities, DECORATIONS, enterCompetition, petKey, SHOP, SPORTS, sportForDate, SPORT_STATS,
+  abilities, DECORATIONS, enterCompetition, FURNITURE, furnitureForDate, petKey, SHOP, SPORTS, sportForDate, SPORT_STATS,
   STAT_LABELS, TIERS, TREATS, TREAT_BONUS, TREAT_MS,
   type Competition, type Decoration, type GameAction, type GardenProgress, type Sport, type Treat,
 } from '@/lib/garden-game'
 import { getHistoryDateKey } from '@/lib/history'
 import type { RenderAnimal } from './Garden'
 import { finishNotes, Results } from './GardenCompetition'
+import { FurnitureArt, furnitureStyle, FURNITURE_NOTES } from './GardenFurniture'
 import './GardenGames.css'
 
 const PITCH: Record<Sport, string> = {
@@ -114,6 +115,10 @@ export function GardenAwards({ progress }: { progress: GardenProgress }) {
   return <>
     {DECORATIONS.map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-${item}`}><Ornament item={item} seat /></div>)}
+    {FURNITURE.map(item => progress.decorations.has(item) &&
+      <div key={item} className={`garden-ornament garden-furniture garden-furniture-${item}`} style={furnitureStyle(item)}>
+        <FurnitureArt item={item} seat />
+      </div>)}
     {progress.trophies.length > 0 && <div className="garden-ornament garden-trophies" aria-label="Garden trophies">
       {TIERS.map((tier, i) => {
         const count = progress.trophies.filter(result => result.tier === i).length
@@ -144,9 +149,11 @@ function ResidentPicker({ garden, id, select, renderAnimal }: Pick<GameProps, 'g
   </label>
 }
 
-function GardenShop({ progress, recordEvent }: GameProps) {
+function GardenShop({ progress, recordEvent, now }: GameProps) {
   const buy = (item: keyof typeof SHOP) =>
     recordEvent({ kind: 'buy', item, id: crypto.randomUUID(), at: Date.now() })
+  const offers = furnitureForDate(getHistoryDateKey(new Date(now)))
+  const collected = FURNITURE.filter(item => progress.decorations.has(item)).length
   return <>
     <DialogHeader>
       <DialogTitle>Garden shop</DialogTitle>
@@ -176,6 +183,20 @@ function GardenShop({ progress, recordEvent }: GameProps) {
         const { name, cost } = SHOP[item]
         return <div className="shop-row" key={item}>
           <Ornament item={item} /><strong className="grow">{name}</strong>
+          {progress.decorations.has(item) ? <span>In garden</span> :
+            <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
+              aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>}
+        </div>
+      })}
+    </section>
+    <section>
+      <h3 className="font-semibold">Today’s furniture</h3>
+      <p className="text-muted-foreground">Three of the {FURNITURE.length} pieces are for sale each day, and new ones arrive tomorrow. Each piece has its own spot in the Garden. You’ve collected {collected} of {FURNITURE.length}.</p>
+      {offers.map(item => {
+        const { name, cost } = SHOP[item]
+        return <div className="shop-row" key={item}>
+          <FurnitureArt item={item} />
+          <div className="grow"><strong>{name}</strong><p>{FURNITURE_NOTES[item]}</p></div>
           {progress.decorations.has(item) ? <span>In garden</span> :
             <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
               aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>}

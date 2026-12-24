@@ -8,6 +8,22 @@
 .garden-bench { left: 50cqw; width: clamp(4rem, 14cqw, 9rem); }
 .garden-arch { left: 85cqw; width: clamp(4.5rem, 15cqw, 11rem); }
 .garden-treehouse { left: 288cqw; width: clamp(9rem, 20cqw, 17rem); }
+/* The lamp and fire pit glow from dusk until dawn. */
+.garden-glow { opacity: 0; transition: opacity 1.5s ease; }
+.garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-glow { opacity: 1; }
+.garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-lamp-glass { fill: #ffd95a; }
+.garden-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: garden-flicker 0.7s ease-in-out infinite alternate;
+}
+@keyframes garden-flicker {
+  from { transform: scale(1, 1) skewX(0deg); }
+  to { transform: scale(0.92, 1.1) skewX(-4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-flame { animation: none; }
+}
 .garden-trophies {
   left: 30cqw;
   display: flex;

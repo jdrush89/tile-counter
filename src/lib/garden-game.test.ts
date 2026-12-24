@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from './account-data.ts'
 import { GARDEN_DAY_MS, getGardenPetStats, layGardenEgg, type PetGarden } from './garden.ts'
 import {
-  abilities, contestPlaces, contestSeed, countingCoins, enterCompetition, findGardenMates, gameEventSchema, gardenProgress, giveTreat, isTreat, mergeGameEvents,
-  petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
+  abilities, contestPlaces, contestSeed, countingCoins, DAILY_FURNITURE, enterCompetition, findGardenMates, FURNITURE, furnitureForDate, gameEventSchema,
+  gardenProgress, giveTreat, isTreat, mergeGameEvents, petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
 } from './garden-game.ts'
 import { getHistoryDateKey } from './history.ts'
 
@@ -40,6 +40,35 @@ test('sync keeps only the first counting reward, even if a later attempt scored 
   assert.deepEqual(merged, mergeAccountData(EMPTY_ACCOUNT_DATA, remote, local).data)
   assert.equal(gardenProgress(merged.gardenGame!).coins, first.coins)
   assert.deepEqual(mergeAccountData(merged, merged, EMPTY_ACCOUNT_DATA).data, merged)
+})
+
+test('the shop offers the same three pieces of furniture on every device each day and rotates through all of them', () => {
+  const seen = new Set<string>()
+  const lineups = new Set<string>()
+  for (let i = 0; i < 60; i++) {
+    const day = getHistoryDateKey(new Date(2026, 11, 1 + i))
+    const offers = furnitureForDate(day)
+    assert.deepEqual(offers, furnitureForDate(day))
+    assert.equal(new Set(offers).size, DAILY_FURNITURE)
+    lineups.add(offers.join())
+    offers.forEach(item => seen.add(item))
+  }
+  assert.ok(lineups.size > 50)
+  assert.deepEqual(seen, new Set(FURNITURE))
+})
+
+test('each piece of furniture can be bought once for its price', () => {
+  const events: GameEvent[] = [
+    credit,
+    { kind: 'buy', at: noon + 1, id: 'a', item: 'sofa' },
+    { kind: 'buy', at: noon + 2, id: 'b', item: 'sofa' },
+    { kind: 'buy', at: noon + 3, id: 'c', item: 'gnome' },
+  ]
+  assert.ok(events.every(event => gameEventSchema.safeParse(event).success))
+  const progress = gardenProgress(events)
+  assert.deepEqual([...progress.decorations], ['sofa'])
+  assert.equal(progress.coins, 10)
+  assert.equal(progress.rejected, 1)
 })
 
 test('purchases cannot overdraw, duplicate scenery, or consume a treat twice; boosts expire without altering affinity', () => {
