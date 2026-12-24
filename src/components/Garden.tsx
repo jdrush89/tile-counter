@@ -13,6 +13,7 @@ import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
+import { ContestView } from './GardenContest'
 import { ShopView } from './GardenShop'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
@@ -660,6 +661,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const competeButton = useRef<HTMLButtonElement>(null)
   const [watching, setWatching] = useState<Competition>()
   const [shopping, setShopping] = useState(false)
+  const [contesting, setContesting] = useState(false)
   const shopOpener = useRef<HTMLElement | null>(null)
   const rubButton = useRef<HTMLButtonElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -667,6 +669,15 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   useEffect(() => { latestState.current = state }, [state])
   useEffect(() => { latestProgress.current = progressData }, [progressData])
   useEffect(() => { latestRecord.current = recordEvent }, [recordEvent])
+  // The Garden re-renders many times a second, so the full-screen views get handlers that stay the same between renders.
+  const recordGame = useCallback<GameAction>(event => { setNow(event.at); latestRecord.current(event) }, [])
+  const closeShop = useCallback(() => setShopping(false), [])
+  const closeContest = useCallback(() => setContesting(false), [])
+  const enterContest = useCallback((entry: Competition) => {
+    recordGame(entry)
+    setContesting(false)
+    setWatching(entry)
+  }, [recordGame])
   const recordCare = useCallback((ids: readonly string[], field: GardenCare, at: number) => {
     latestChange.current(previous => careForGardenPets(previous, ids, field, at))
     setNow(at)
@@ -971,10 +982,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           <Button ref={backButton} type="button" variant="outline" className="garden-back" onClick={onClose}>
             <ArrowLeft weight="bold" /> Tallies
           </Button>
-          <GardenMenu garden={state?.kind === 'pet' ? state : undefined} now={now} debug={debug}
-            progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
-            competeRef={competeButton} onWatch={setWatching}
-            onShop={opener => { shopOpener.current = opener; setShopping(true) }}
+          <GardenMenu coins={progressData.coins} competeRef={competeButton}
+            onShop={opener => { shopOpener.current = opener; setShopping(true) }} onCompete={() => setContesting(true)}
             onOpen={() => { setTool(undefined); setHint(''); setInspectedPet(undefined); setNow(Date.now()) }} />
           {(unnamed || visitor) && <div className="garden-prompts">
             {unnamed && (
@@ -1172,8 +1181,10 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         </footer>
         {watching && <CompetitionView key={watching.at} result={watching} renderAnimal={renderAnimal} returnFocus={competeButton}
           onDone={() => { setWatching(undefined); setNow(Date.now()) }} />}
+        {contesting && <ContestView garden={state?.kind === 'pet' ? state : undefined} progress={progressData} now={now} debug={debug}
+          renderAnimal={renderAnimal} returnFocus={competeButton} onDone={closeContest} onEnter={enterContest} />}
         {shopping && <ShopView progress={progressData} now={now} renderAnimal={renderAnimal} returnFocus={shopOpener}
-          recordEvent={event => { setNow(event.at); recordEvent(event) }} onDone={() => setShopping(false)} />}
+          recordEvent={recordGame} onDone={closeShop} />}
     </main>
   )
 }

@@ -116,7 +116,7 @@ export interface ArtState {
   scatter?: number
 }
 
-export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind; state: ArtState; width: number; height: number }) {
+export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind; state: ArtState; width: number | string; height: number | string }) {
   const [w, h] = ART_SIZE[kind]
   const { time, age, hit } = state
   const fallen = hit && age > 0
@@ -178,7 +178,7 @@ export function ObstacleArt({ kind, state, width, height }: { kind: ObstacleKind
 }
 
 // A shark faces left, towards the swimmers. It opens wide and lunges as each animal reaches it, and snaps hard when one runs into it.
-export function SharkArt({ time, bite, snap, width, height }: { time: number; bite: number; snap: boolean; width: number; height: number }) {
+export function SharkArt({ time, bite, snap, width, height }: { time: number; bite: number; snap: boolean; width: number | string; height: number | string }) {
   const wag = Math.sin(time / 170) * 9
   return <svg className="race-art" data-kind="shark" viewBox="0 0 92 44" style={{ width, height }} aria-hidden="true">
     <g transform={`rotate(${dp(wag)} 84 22)`}>

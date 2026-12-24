@@ -1,33 +1,9 @@
-import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { CaretDown, Coins, Storefront, Trophy } from '@phosphor-icons/react'
+import type { Ref } from 'react'
+import { Coins, Storefront, Trophy } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { GARDEN_ANIMALS } from '@/lib/animals'
-import { getGardenPetStats, getGardenResidents, type PetGarden } from '@/lib/garden'
-import {
-  abilities, DECORATIONS, enterCompetition, FURNITURE, petKey, SHOP, SPORTS, sportForDate, SPORT_STATS, STAT_LABELS, TIERS,
-  type Competition, type Decoration, type GameAction, type GardenProgress, type Sport, type Treat,
-} from '@/lib/garden-game'
-import { getHistoryDateKey } from '@/lib/history'
-import type { RenderAnimal } from './Garden'
-import { finishNotes, Results } from './GardenCompetition'
+import { DECORATIONS, FURNITURE, SHOP, TIERS, type Decoration, type GardenProgress, type Treat } from '@/lib/garden-game'
 import { FurnitureArt, furnitureStyle } from './GardenFurniture'
 import './GardenGames.css'
-
-const PITCH: Record<Sport, string> = {
-  Racing: 'race across a field of logs, hurdles, bees and thorn bushes',
-  Swimming: 'swim through an underwater cave together, dodging fish, sharks and whirlpools',
-  Climbing: 'scale a mountain together, dodging rockslides, snowfall and drifts',
-  Fighting: 'brawl in the ring until only one is left standing',
-}
-
-type GameProps = {
-  garden?: PetGarden
-  now: number
-  progress: GardenProgress
-  recordEvent: GameAction
-  renderAnimal: RenderAnimal
-}
 
 export function TreatIcon({ item }: { item: Treat }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
@@ -129,98 +105,10 @@ export function GardenAwards({ progress }: { progress: GardenProgress }) {
   </>
 }
 
-function ResidentPicker({ garden, id, select, renderAnimal }: Pick<GameProps, 'garden' | 'renderAnimal'> & {
-  id: string; select: (id: string) => void
+export function GardenMenu({ coins, onOpen, onShop, onCompete, competeRef }: {
+  coins: number; onOpen: () => void; onShop: (opener: HTMLElement) => void; onCompete: () => void; competeRef: Ref<HTMLButtonElement>
 }) {
-  if (!garden) return <p className="text-sm">Hatch your first egg to choose an animal.</p>
-  const residents = getGardenResidents(garden)
-  const selected = residents.find(entry => entry.id === id)
-  return <label className="flex items-center gap-3 text-sm font-semibold">
-    {selected && <span className="contest-avatar">{renderAnimal(selected.pet.animalId, 0, undefined, selected.pet.paletteId)}</span>}
-    <span className="min-w-0 flex-1">Choose an animal
-      <span className="relative mt-1 block">
-        <select value={id} onChange={event => select(event.target.value)}
-          className="block w-full appearance-none rounded-md border bg-background py-2 pl-3 pr-10">
-          {residents.map(({ id, pet }) => <option key={id} value={id}>
-            {pet.name ?? 'Unnamed'} · {GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name}
-          </option>)}
-        </select>
-        <CaretDown aria-hidden weight="bold"
-          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      </span>
-    </span>
-  </label>
-}
-
-function DailyCompetition({ garden, progress, now, renderAnimal, debug, id, select, pick, choose, enter }: Pick<GameProps, 'garden' | 'now' | 'progress' | 'renderAnimal'> & {
-  debug: boolean; id: string; select: (id: string) => void; pick?: Sport; choose: (sport: Sport) => void; enter: () => void
-}) {
-  const date = getHistoryDateKey(new Date(now))
-  const sport = debug && pick ? pick : sportForDate(date)
-  const result = debug ? undefined : progress.competitions.get(date)
-  const pet = garden && getGardenResidents(garden).find(entry => entry.id === id)?.pet
-  const training = garden && progress.training.get(petKey(garden, id))
-  const tier = training?.tiers[sport] ?? 0
-  const stats = garden && pet && abilities(getGardenPetStats(pet, garden.hatchedAt), training, now)
-  const notes = useMemo(() => result ? finishNotes(result) : [], [result])
-  return <>
-    <DialogHeader className="pr-5">
-      <DialogTitle>Daily competition · {sport}</DialogTitle>
-      <DialogDescription>{TIERS[result?.tier ?? tier]} · {result ? result.field[0].name : debug ? 'Choose a sport and an animal' : 'One entry for your whole Garden today'}</DialogDescription>
-    </DialogHeader>
-    {!result ? <>
-      {debug && <div role="group" aria-label="Sport" className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-        {SPORTS.map(option => <Button key={option} type="button" size="sm" variant={option === sport ? 'default' : 'outline'}
-          aria-pressed={option === sport} onClick={() => choose(option)}>{option}</Button>)}
-      </div>}
-      <ResidentPicker garden={garden} id={id} select={select} renderAnimal={renderAnimal} />
-      {stats && <div className="grid grid-cols-3 gap-1 text-center">
-        {SPORT_STATS[sport].map(key => <div className="rounded-lg bg-secondary py-2" key={key}>
-          {STAT_LABELS[key]}<strong className="block text-lg">{stats[key].current}</strong>
-        </div>)}
-      </div>}
-      <p>Watch four animals {PITCH[sport]}. Every place earns coins and XP. Win a trophy
-        {tier < TIERS.length - 1 && ` and unlock ${TIERS[tier + 1]} in ${sport} for this animal`}.</p>
-      <Button disabled={!pet} onClick={enter}>Enter {TIERS[tier]} {sport}</Button>
-    </> : <Results result={result} renderAnimal={renderAnimal} notes={notes}>
-      <p className="text-muted-foreground">Today’s entry is complete. Come back tomorrow for a different sport.</p>
-    </Results>}
-  </>
-}
-
-function MenuDialog({ trigger, onOpen, open, onOpenChange, children }: {
-  trigger: ReactNode; onOpen: () => void; open?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode
-}) {
-  return <Dialog open={open} onOpenChange={next => { onOpenChange?.(next); if (next) onOpen() }}>
-    <DialogTrigger asChild>{trigger}</DialogTrigger>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto p-4 text-sm sm:p-6">{children}</DialogContent>
-  </Dialog>
-}
-
-export function GardenMenu({ onOpen, onShop, onWatch, competeRef, debug = false, ...props }: GameProps & {
-  onOpen: () => void; onShop: (opener: HTMLElement) => void; onWatch: (entry: Competition) => void
-  competeRef: Ref<HTMLButtonElement>; debug?: boolean
-}) {
-  const { coins } = props.progress
-  const [competing, setCompeting] = useState(false)
-  const [id, select] = useState('starter')
-  const [pick, choose] = useState<Sport>()
-  const entering = useRef(false)
   const shop = (opener: HTMLElement) => { onOpen(); onShop(opener) }
-
-  // The Compete dialog stays mounted while it fades out, so a second tap can't enter twice.
-  function enter() {
-    if (!props.garden || entering.current) return
-    const date = getHistoryDateKey(new Date(props.now))
-    const entry = enterCompetition(props.garden, id, props.progress, Date.now(),
-      debug ? { id: crypto.randomUUID(), sport: pick ?? sportForDate(date) } : undefined)
-    if (!entry || (!debug && entry.date !== date)) return
-    entering.current = true
-    props.recordEvent(entry)
-    setCompeting(false)
-    onWatch(entry)
-  }
-
   return <div className="garden-menu" role="group" aria-label="Shop and competitions">
     <Button type="button" variant="outline" className="garden-menu-coins" aria-haspopup="dialog"
       aria-label={`${coins} coins. Open the shop`} onClick={event => shop(event.currentTarget)}>
@@ -230,11 +118,9 @@ export function GardenMenu({ onOpen, onShop, onWatch, competeRef, debug = false,
       onClick={event => shop(event.currentTarget)}>
       <Storefront weight="fill" aria-hidden="true" /><span className="garden-menu-label">Shop</span>
     </Button>
-    <MenuDialog onOpen={onOpen} open={competing} onOpenChange={next => { setCompeting(next); if (next) entering.current = false }} trigger={
-      <Button ref={competeRef} type="button" variant="outline" aria-label="Compete" title="Compete">
-        <Trophy weight="fill" aria-hidden="true" /><span className="garden-menu-label">Compete</span>
-      </Button>}>
-      <DailyCompetition {...props} debug={debug} id={id} select={select} pick={pick} choose={choose} enter={enter} />
-    </MenuDialog>
+    <Button ref={competeRef} type="button" variant="outline" aria-haspopup="dialog" aria-label="Compete" title="Compete"
+      onClick={() => { onOpen(); onCompete() }}>
+      <Trophy weight="fill" aria-hidden="true" /><span className="garden-menu-label">Compete</span>
+    </Button>
   </div>
 }
