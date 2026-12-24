@@ -5,14 +5,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { getGardenPetStats, getGardenResidents, type PetGarden } from '@/lib/garden'
 import {
-  abilities, DECORATIONS, enterCompetition, FURNITURE, furnitureForDate, petKey, SHOP, SPORTS, sportForDate, SPORT_STATS,
-  STAT_LABELS, TIERS, TREATS, TREAT_BONUS, TREAT_MS,
+  abilities, DECORATIONS, enterCompetition, FURNITURE, petKey, SHOP, SPORTS, sportForDate, SPORT_STATS, STAT_LABELS, TIERS,
   type Competition, type Decoration, type GameAction, type GardenProgress, type Sport, type Treat,
 } from '@/lib/garden-game'
 import { getHistoryDateKey } from '@/lib/history'
 import type { RenderAnimal } from './Garden'
 import { finishNotes, Results } from './GardenCompetition'
-import { FurnitureArt, furnitureStyle, FURNITURE_NOTES } from './GardenFurniture'
+import { FurnitureArt, furnitureStyle } from './GardenFurniture'
 import './GardenGames.css'
 
 const PITCH: Record<Sport, string> = {
@@ -61,7 +60,7 @@ export function TreatIcon({ item }: { item: Treat }) {
 }
 
 // In the garden, animals can climb onto the bench and the tree house deck and sit there.
-function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
+export function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
   if (item === 'treehouse') return (
     <svg viewBox="0 0 160 200" aria-label={SHOP.treehouse.name} role="img" strokeLinejoin="round" strokeLinecap="round"
       {...seat && { 'data-garden-seat': 0.45, 'data-garden-seat-inset': 0.1 }}>
@@ -153,63 +152,6 @@ function ResidentPicker({ garden, id, select, renderAnimal }: Pick<GameProps, 'g
   </label>
 }
 
-function GardenShop({ progress, recordEvent, now }: GameProps) {
-  const buy = (item: keyof typeof SHOP) =>
-    recordEvent({ kind: 'buy', item, id: crypto.randomUUID(), at: Date.now() })
-  const offers = furnitureForDate(getHistoryDateKey(new Date(now)))
-  const collected = FURNITURE.filter(item => progress.decorations.has(item)).length
-  return <>
-    <DialogHeader>
-      <DialogTitle>Garden shop</DialogTitle>
-      <DialogDescription aria-live="polite">{progress.coins} coins · <a className="underline" href={`${import.meta.env.BASE_URL}daily/`}>Play Daily Animal Dash</a></DialogDescription>
-    </DialogHeader>
-    {progress.rejected > 0 && <p role="alert">Some offline purchases or treat uses couldn’t be applied after syncing. Check your balance and inventory.</p>}
-    <section>
-      <h3 className="font-semibold">Treats</h3>
-      <p className="text-muted-foreground">Buy treats here, then give them to your animals from the action bar in the Garden. Stat treats give +{TREAT_BONUS} on their stats for {TREAT_MS / 60_000} minutes.</p>
-      {TREATS.map(item => {
-        const { name, cost, stats } = SHOP[item]
-        return <div className="shop-row" key={item}>
-          <TreatIcon item={item} />
-          <div className="grow"><strong>{name}</strong>
-            <p>{item === 'love' ? 'Falls in love. A male and a female in love will mate and lay an egg.' : stats.map(stat => STAT_LABELS[stat]).join(', ')}</p>
-            <p>Owned: {progress.stock[item]}</p>
-          </div>
-          <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
-            aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>
-        </div>
-      })}
-    </section>
-    <section>
-      <h3 className="font-semibold">Decorations</h3>
-      <p className="text-muted-foreground">Placed in the Garden when you buy them. The tree house goes in the forest.</p>
-      {DECORATIONS.map(item => {
-        const { name, cost } = SHOP[item]
-        return <div className="shop-row" key={item}>
-          <Ornament item={item} /><strong className="grow">{name}</strong>
-          {progress.decorations.has(item) ? <span>In garden</span> :
-            <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
-              aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>}
-        </div>
-      })}
-    </section>
-    <section>
-      <h3 className="font-semibold">Today’s furniture</h3>
-      <p className="text-muted-foreground">Three of the {FURNITURE.length} pieces are for sale each day, and new ones arrive tomorrow. Each piece has its own spot in the Garden. You’ve collected {collected} of {FURNITURE.length}.</p>
-      {offers.map(item => {
-        const { name, cost } = SHOP[item]
-        return <div className="shop-row" key={item}>
-          <FurnitureArt item={item} />
-          <div className="grow"><strong>{name}</strong><p>{FURNITURE_NOTES[item]}</p></div>
-          {progress.decorations.has(item) ? <span>In garden</span> :
-            <Button size="sm" variant="outline" disabled={progress.coins < cost} onClick={() => buy(item)}
-              aria-label={`Buy ${name} for ${cost} coins`}>Buy {cost}</Button>}
-        </div>
-      })}
-    </section>
-  </>
-}
-
 function DailyCompetition({ garden, progress, now, renderAnimal, debug, id, select, pick, choose, enter }: Pick<GameProps, 'garden' | 'now' | 'progress' | 'renderAnimal'> & {
   debug: boolean; id: string; select: (id: string) => void; pick?: Sport; choose: (sport: Sport) => void; enter: () => void
 }) {
@@ -255,14 +197,16 @@ function MenuDialog({ trigger, onOpen, open, onOpenChange, children }: {
   </Dialog>
 }
 
-export function GardenMenu({ onOpen, onWatch, competeRef, debug = false, ...props }: GameProps & {
-  onOpen: () => void; onWatch: (entry: Competition) => void; competeRef: Ref<HTMLButtonElement>; debug?: boolean
+export function GardenMenu({ onOpen, onShop, onWatch, competeRef, debug = false, ...props }: GameProps & {
+  onOpen: () => void; onShop: (opener: HTMLElement) => void; onWatch: (entry: Competition) => void
+  competeRef: Ref<HTMLButtonElement>; debug?: boolean
 }) {
   const { coins } = props.progress
   const [competing, setCompeting] = useState(false)
   const [id, select] = useState('starter')
   const [pick, choose] = useState<Sport>()
   const entering = useRef(false)
+  const shop = (opener: HTMLElement) => { onOpen(); onShop(opener) }
 
   // The Compete dialog stays mounted while it fades out, so a second tap can't enter twice.
   function enter() {
@@ -278,18 +222,14 @@ export function GardenMenu({ onOpen, onWatch, competeRef, debug = false, ...prop
   }
 
   return <div className="garden-menu" role="group" aria-label="Shop and competitions">
-    <MenuDialog onOpen={onOpen} trigger={
-      <Button type="button" variant="outline" className="garden-menu-coins" aria-label={`${coins} coins. Open the shop`}>
-        <Coins weight="fill" color="#e9a800" aria-hidden="true" />{coins}
-      </Button>}>
-      <GardenShop {...props} />
-    </MenuDialog>
-    <MenuDialog onOpen={onOpen} trigger={
-      <Button type="button" variant="outline" aria-label="Shop" title="Shop">
-        <Storefront weight="fill" aria-hidden="true" /><span className="garden-menu-label">Shop</span>
-      </Button>}>
-      <GardenShop {...props} />
-    </MenuDialog>
+    <Button type="button" variant="outline" className="garden-menu-coins" aria-haspopup="dialog"
+      aria-label={`${coins} coins. Open the shop`} onClick={event => shop(event.currentTarget)}>
+      <Coins weight="fill" color="#e9a800" aria-hidden="true" />{coins}
+    </Button>
+    <Button type="button" variant="outline" aria-haspopup="dialog" aria-label="Shop" title="Shop"
+      onClick={event => shop(event.currentTarget)}>
+      <Storefront weight="fill" aria-hidden="true" /><span className="garden-menu-label">Shop</span>
+    </Button>
     <MenuDialog onOpen={onOpen} open={competing} onOpenChange={next => { setCompeting(next); if (next) entering.current = false }} trigger={
       <Button ref={competeRef} type="button" variant="outline" aria-label="Compete" title="Compete">
         <Trophy weight="fill" aria-hidden="true" /><span className="garden-menu-label">Compete</span>

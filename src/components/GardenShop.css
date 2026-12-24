@@ -1,0 +1,318 @@
+.shop-view {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background:
+    linear-gradient(#0000002e, transparent 1.25rem),
+    repeating-linear-gradient(90deg, #f4e2bb 0 1.75rem, #ecd5a4 1.75rem 3.5rem);
+  color: #3b2615;
+  animation: shop-in 180ms ease-out;
+}
+@keyframes shop-in {
+  from { opacity: 0; }
+}
+
+.shop-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 0.3rem solid #4a2b18;
+  background: repeating-linear-gradient(90deg, #6e4329 0 5rem, #643c24 5rem 5.1rem);
+  color: #fff6e3;
+}
+.shop-bar > :first-child { justify-self: start; }
+.shop-sign {
+  padding: 0.2rem 0.9rem;
+  border: 0.15rem solid #f3c969;
+  border-radius: 0.5rem;
+  background: #2f5f3e;
+  box-shadow: inset 0 0 0 0.15rem #224a2f, 0 0.15rem 0 #00000059;
+  color: #fff3cf;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.shop-purse {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: #00000038;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.shop-purse svg { width: 1.15rem; height: 1.15rem; }
+
+/* The shelves scroll above the counter, with room at the bottom for the shopkeeper. */
+.shop-floor {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 0.75rem 4.75rem;
+}
+.shop-alert {
+  max-width: 50rem;
+  margin: 0 auto 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #fff1e0;
+  color: #8a2a17;
+  font-size: 0.85rem;
+}
+.shop-shelves {
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border: 0.65rem solid #8a5a36;
+  border-radius: 0.5rem;
+  background: repeating-linear-gradient(90deg, #5c3922 0 3.4rem, #52331e 3.4rem 3.5rem);
+  box-shadow: inset 0 0.6rem 1rem #00000059, 0 0.5rem 1rem #0000003d;
+}
+.shop-shelf + .shop-shelf { margin-top: 0.75rem; }
+.shop-shelf-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.35rem;
+  padding: 0.15rem 0.7rem;
+  border: 0.15rem solid #a8703f;
+  border-radius: 0.3rem;
+  background: #2d2f2b;
+  color: #fdfbf2;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: center;
+}
+.shop-shelf-label small { font-size: 0.7rem; font-weight: 500; opacity: 0.85; }
+
+.shop-shelf-items {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-evenly;
+  gap: 0.4rem;
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  list-style: none;
+}
+/* The plank: a lighter top for things to stand on and a front edge for the price tags. */
+.shop-shelf-items::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1.55rem;
+  background: linear-gradient(#d9a06b 0 0.4rem, #a8703f 0.4rem calc(100% - 0.15rem), #7d4f2c calc(100% - 0.15rem));
+  box-shadow: 0 0.45rem 0.6rem #00000059;
+}
+.shop-shelf-items > li {
+  position: relative;
+  z-index: 1;
+  flex: 0 1 8.5rem;
+  min-width: 0;
+}
+
+.shop-item {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.shop-item:focus-visible { outline: 0.2rem solid #ffe08a; outline-offset: 0.15rem; }
+.shop-item-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 6.5rem;
+  padding-inline: 0.15rem;
+  transition: translate 150ms ease, filter 150ms ease;
+}
+.shop-item:hover .shop-item-art { translate: 0 -0.15rem; }
+.shop-item[aria-pressed="true"] .shop-item-art {
+  filter: drop-shadow(0 0 0.2rem #ffe08a) drop-shadow(0 0 0.2rem #ffe08a);
+}
+.shop-item[data-owned] .shop-art { opacity: 0.5; }
+.shop-item-art[data-bought] { animation: shop-bought 450ms ease-out; }
+@keyframes shop-bought {
+  40% { translate: 0 -0.6rem; scale: 1.08; }
+}
+.shop-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: min(100%, var(--w));
+}
+.shop-art > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.shop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  height: 1rem;
+  margin: 0.1rem 0;
+  padding: 0 0.4rem;
+  border-radius: 0.2rem;
+  background: #fffaf0;
+  box-shadow: 0 0.08rem 0 #0000004d;
+  color: #3b2615;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.shop-tag svg { width: 0.8rem; height: 0.8rem; }
+.shop-item[data-owned] .shop-tag { background: #d9f2c7; color: #24511f; }
+.shop-item[aria-pressed="true"] .shop-tag { box-shadow: 0 0 0 0.14rem #ffe08a; }
+
+/* Treats come in glass jars, three to a jar. */
+.shop-jar {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1.85rem);
+  justify-content: center;
+  align-content: end;
+  width: 4.5rem;
+  height: 4.9rem;
+  padding-bottom: 0.3rem;
+  border: 0.14rem solid #ffffffb8;
+  border-radius: 0.55rem 0.55rem 1rem 1rem;
+  background: linear-gradient(90deg, #ffffff47, #ffffff12 30% 70%, #ffffff3d), #c8ecff26;
+}
+.shop-jar::before {
+  content: '';
+  position: absolute;
+  top: -0.62rem;
+  left: 0.4rem;
+  right: 0.4rem;
+  height: 0.62rem;
+  border-radius: 0.25rem 0.25rem 0.1rem 0.1rem;
+  background: var(--lid);
+  box-shadow: inset 0 -0.15rem 0 #0000003d;
+}
+.shop-jar::after {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  left: 0.35rem;
+  width: 0.3rem;
+  height: 2.2rem;
+  border-radius: 1rem;
+  background: #ffffff80;
+}
+.shop-jar > svg { width: 1.85rem; height: 1.85rem; }
+.shop-jar > svg:nth-of-type(3) { grid-column: 1 / -1; grid-row: 1; justify-self: center; margin-bottom: -0.45rem; }
+.shop-count {
+  position: absolute;
+  top: -1rem;
+  right: -0.6rem;
+  min-width: 1.4rem;
+  padding: 0.1rem 0.3rem;
+  border-radius: 999px;
+  background: #2f5f3e;
+  box-shadow: 0 0 0 0.12rem #fff6e3;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* The counter runs along the bottom, with the shopkeeper standing behind it. */
+.shop-counter {
+  position: relative;
+  padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 0.8rem solid #c98b58;
+  background: repeating-linear-gradient(90deg, #8a5a36 0 2.4rem, #7b4f2f 2.4rem 2.5rem);
+  box-shadow: 0 -0.35rem 0.7rem #00000040;
+}
+.shop-counter::before {
+  content: '';
+  position: absolute;
+  inset: -0.8rem 0 auto;
+  height: 0.2rem;
+  background: #e6b07a;
+}
+.shop-counter-inner {
+  position: relative;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.shop-keeper {
+  position: absolute;
+  bottom: calc(100% + 1.55rem);
+  left: 0.25rem;
+  width: 5.5rem;
+  height: 3.7rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.shop-keeper > span { position: absolute; inset: 0 0 auto; height: 4.6rem; }
+.shop-keeper .animal-sprite { width: 100%; height: 100%; }
+.shop-note {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  min-height: 6.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  background: #fffaf0;
+  box-shadow: 0 0.2rem 0 #00000040;
+  color: #3b2615;
+  font-size: 0.875rem;
+}
+.shop-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+.shop-note-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.shop-note a { color: #6b3fa0; font-weight: 700; text-decoration: underline; }
+.shop-note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.shop-note-sold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #24511f;
+  font-weight: 800;
+}
+
+@media (max-width: 380px) {
+  .shop-floor { padding-inline: 0.4rem; }
+  .shop-shelves { padding-inline: 0.4rem; border-width: 0.5rem; }
+  .shop-shelf-items { margin-inline: -0.4rem; padding-inline: 0.4rem; gap: 0.25rem; }
+  .shop-jar { grid-template-columns: repeat(2, 1.55rem); width: 3.9rem; }
+  .shop-jar > svg { width: 1.55rem; height: 1.55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-view, .shop-item-art[data-bought] { animation: none; }
+}

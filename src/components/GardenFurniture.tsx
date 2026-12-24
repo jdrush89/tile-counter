@@ -45,6 +45,8 @@ export const FURNITURE_NOTES: Record<Furniture, string> = {
   lounger: 'Sunbathe on the lakeshore.',
 }
 
+export const furnitureSize = (item: Furniture) => PLACES[item][1]
+
 export function furnitureStyle(item: Furniture): CSSProperties {
   const [left, size] = PLACES[item]
   return { left: `${left}cqw`, width: `clamp(${size * 0.4}rem, ${size * 1.1}cqw, ${size * 0.95}rem)` }

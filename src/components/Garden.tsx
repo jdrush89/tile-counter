@@ -13,6 +13,7 @@ import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
+import { ShopView } from './GardenShop'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
@@ -658,6 +659,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const backButton = useRef<HTMLButtonElement>(null)
   const competeButton = useRef<HTMLButtonElement>(null)
   const [watching, setWatching] = useState<Competition>()
+  const [shopping, setShopping] = useState(false)
+  const shopOpener = useRef<HTMLElement | null>(null)
   const rubButton = useRef<HTMLButtonElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   useEffect(() => { latestChange.current = onChange }, [onChange])
@@ -971,6 +974,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           <GardenMenu garden={state?.kind === 'pet' ? state : undefined} now={now} debug={debug}
             progress={progressData} recordEvent={event => { setNow(event.at); recordEvent(event) }} renderAnimal={renderAnimal}
             competeRef={competeButton} onWatch={setWatching}
+            onShop={opener => { shopOpener.current = opener; setShopping(true) }}
             onOpen={() => { setTool(undefined); setHint(''); setInspectedPet(undefined); setNow(Date.now()) }} />
           {(unnamed || visitor) && <div className="garden-prompts">
             {unnamed && (
@@ -1168,6 +1172,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         </footer>
         {watching && <CompetitionView key={watching.at} result={watching} renderAnimal={renderAnimal} returnFocus={competeButton}
           onDone={() => { setWatching(undefined); setNow(Date.now()) }} />}
+        {shopping && <ShopView progress={progressData} now={now} renderAnimal={renderAnimal} returnFocus={shopOpener}
+          recordEvent={event => { setNow(event.at); recordEvent(event) }} onDone={() => setShopping(false)} />}
     </main>
   )
 }
