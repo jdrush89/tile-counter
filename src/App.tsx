@@ -1705,6 +1705,626 @@ function RunningPlatypus({ legPhase, seated, sleeping }: AnimalSpriteProps) {
   )
 }
 
+// Hips run far back, near back, far front, near front. Diagonal pairs trot together, and the legs tuck
+// under the body to sit or sleep.
+function SpriteLegs({ hips, top, length, width, swing, legPhase, seated, sleeping, near, far, foot }: {
+  hips: readonly [number, number, number, number]; top: number; length: number; width: number; swing: number
+  legPhase: number; seated?: boolean; sleeping?: boolean; near?: string; far?: string
+  foot?: (x: number, y: number) => React.ReactNode
+}) {
+  const stride = Math.sin(legPhase) * swing
+  return (
+    <>
+      {hips.map((x, index) => {
+        const front = index > 1
+        const angle = sleeping ? front ? 95 : -82 : seated ? front ? 8 : -70 : index === 0 || index === 3 ? -stride : stride
+        return (
+          <g key={index} transform={`rotate(${angle}, ${x}, ${top})`}>
+            <path d={`M${x} ${top}v${length}`} stroke="white" opacity={index % 2 ? near : far} strokeWidth={width} strokeLinecap="round" />
+            {foot?.(x, top + length)}
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
+// A zigzag of spikes along an elliptical arc, alternating between tips and valleys.
+function spikyArc(cx: number, cy: number, rx: number, ry: number, from: number, to: number, spikes: number) {
+  return Array.from({ length: spikes * 2 + 1 }, (_, index) => {
+    const angle = from + (to - from) * index / (spikes * 2)
+    const reach = index % 2 ? 1 : 0.78
+    return `${index ? 'L' : 'M'}${(cx + Math.cos(angle) * rx * reach).toFixed(2)} ${(cy + Math.sin(angle) * ry * reach).toFixed(2)}`
+  }).join(' ')
+}
+
+const LION_MANE = `${spikyArc(36, 16, 9.6, 9.6, 0, Math.PI * 2, 9)}Z`
+const HEDGEHOG_SPINES = `${spikyArc(22, 31, 14, 13, Math.PI * 0.98, Math.PI * 1.97, 9)}Z`
+const HEDGEHOG_BALL = `${spikyArc(25, 30, 10, 10, 0, Math.PI * 2, 12)}Z`
+
+function RunningFox({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const tailWag = Math.sin(legPhase) * 10
+  const bob = seated || sleeping ? 0 : Math.abs(Math.sin(legPhase)) * 1.2
+  const sock = 'oklch(0.3 0.03 40)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 8.5)' : seated ? 'translate(0 7) rotate(-18 23 24)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        <g transform={`rotate(${sleeping ? 24 : seated ? 55 : tailWag}, 13, 21)`}>
+          <path d="M14 19.5 C8 13.5 2 13 0 17 C2 22 8 25 14 24 Z" fill="white" />
+          <path d="M0 17 C0.5 20 2 22 4.5 22.6 C3 19.5 3 17 4 15.2 C2 15 0.6 15.8 0 17 Z" fill="white" fillOpacity="0.8" />
+        </g>
+        <SpriteLegs hips={[15, 18.5, 29, 32.5]} top={24} length={12.5} width={2.4} swing={30}
+          legPhase={legPhase} seated={seated} sleeping={sleeping}
+          foot={(x, y) => <ellipse cx={x + 0.6} cy={y} rx="1.9" ry="1.2" fill={sock} />} />
+        <ellipse cx="24" cy="21" rx="12" ry="6.5" fill="white" />
+        <ellipse cx="33" cy="23" rx="4" ry="3.6" fill="white" fillOpacity="0.8" />
+        <g transform={sleeping ? 'translate(-2 6) rotate(14 38 16)' : undefined}>
+          <path d="M33.5 13 L35 4.5 L39 11 Z M39 11 L42.5 4.5 L43 13 Z" fill="white" />
+          <path d="M35.2 11.5 L35.8 7 L37.6 10.6 Z" fill={sock} fillOpacity="0.55" />
+          <circle cx="38.5" cy="15.5" r="5.5" fill="white" />
+          <path d="M41 13.5 L49 17.5 L42 20.5 Z" fill="white" />
+          <path d="M34.5 17.5 Q39 22 48 18.5 Q44 21.5 38 21.5 Q35 20.5 34.5 17.5 Z" fill="white" fillOpacity="0.8" />
+          <circle cx="48.8" cy="17.7" r="1.1" fill="oklch(0.24 0.02 40)" />
+          <SpriteEye sleeping={sleeping} cx="40.5" cy="14.5" r="1.1" fill="oklch(0.22 0.03 40)" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function HoppingFrog({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const leap = seated || sleeping ? 0 : Math.max(0, Math.sin(legPhase))
+  const spot = 'oklch(0.45 0.12 150)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 2)' : seated ? 'translate(0 0.5)' : undefined}>
+      <g transform={`translate(0 ${-leap * 6})`}>
+        <g transform={`rotate(${leap * 38}, 17, 30)`}>
+          <path d="M17 30 Q8 30 10 35 L20 37" stroke="white" opacity="0.8" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M20 37 l3-1.6 M20 37 l3.4 0.4 M20 37 l2.4 1.8" stroke="white" opacity="0.8" strokeWidth="1.2" strokeLinecap="round" />
+        </g>
+        <ellipse cx="24" cy="29" rx="11.5" ry="7" fill="white" />
+        <ellipse cx="33" cy="26" rx="7.5" ry="5.5" fill="white" />
+        <ellipse cx="28" cy="32" rx="7.5" ry="3.4" fill="white" fillOpacity="0.7" />
+        <circle cx="18.5" cy="25.5" r="1.6" fill={spot} />
+        <circle cx="23" cy="23.5" r="1.2" fill={spot} />
+        <circle cx="15.5" cy="29.5" r="1.1" fill={spot} />
+        <g transform={`rotate(${-leap * 20}, 31, 31)`}>
+          <path d="M31 31 L32 37 l2.6 0.6" stroke="white" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <circle cx="30" cy="21" r="3.6" fill="white" />
+        <circle cx="35.5" cy="20.5" r="3.6" fill="white" />
+        {!sleeping && <>
+          <circle cx="30.4" cy="20.6" r="2.2" fill="oklch(0.94 0.08 100)" />
+          <circle cx="35.9" cy="20.1" r="2.2" fill="oklch(0.94 0.08 100)" />
+        </>}
+        <SpriteEye sleeping={sleeping} cx="30.8" cy="20.6" r="1.15" />
+        <SpriteEye sleeping={sleeping} cx="36.3" cy="20.1" r="1.15" />
+        <path d="M31 28 Q36 30 40.4 26.2" stroke="oklch(0.33 0.08 150)" strokeWidth="0.8" fill="none" strokeLinecap="round" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function WaddlingPenguin({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const waddle = seated || sleeping ? 0 : Math.sin(legPhase) * 7
+  const flap = seated || sleeping ? 0 : Math.sin(legPhase * 2) * 18
+  const step = seated || sleeping ? 0 : Math.sin(legPhase)
+  const orange = 'oklch(0.75 0.15 60)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 1) rotate(5 25 38)' : seated ? 'translate(0 2)' : undefined}>
+      <g transform={`rotate(${waddle}, 25, 38)`}>
+        {[[21, 1], [28, -1]].map(([x, side]) => (
+          <ellipse key={x} cx={x + 1.5} cy={37.8 - Math.max(0, step * side) * 1.6} rx="3.2" ry="1.3" fill={orange} />
+        ))}
+        <ellipse cx="25" cy="23.5" rx="9.5" ry="14" fill="white" />
+        <ellipse cx="28" cy="26" rx="6" ry="11" fill="white" fillOpacity="0.8" />
+        <circle cx="29.5" cy="12.6" r="2" fill="white" fillOpacity="0.8" />
+        <ellipse cx="31" cy="17.5" rx="2" ry="1.4" fill="white" fillOpacity="0.7" />
+        <path d="M31.8 12.8 L38.5 14.2 L31.8 15.6 Z" fill={orange} />
+        <SpriteEye sleeping={sleeping} cx="29.8" cy="12.6" r="1.1" fill="oklch(0.2 0.02 255)" />
+        <g transform={`rotate(${sleeping ? 4 : seated ? 22 : 10 + flap}, 21, 17)`}>
+          <path d="M21 17 Q15 24 17 32 Q21 27 23 19 Z" fill="white" stroke="oklch(0.2 0.02 255)" strokeWidth="0.6" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function FlyingOwl({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const flap = seated || sleeping ? 0 : Math.sin(legPhase * 2) * 32
+  const bob = seated || sleeping ? 0 : Math.abs(Math.sin(legPhase)) * 1.5
+  const amber = 'oklch(0.86 0.15 88)'
+  const talon = 'oklch(0.72 0.13 70)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 2)' : seated ? 'translate(0 1)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        <g transform={`rotate(${-flap * 0.7}, 27, 19)`}>
+          <path d="M27 19 Q36 15 39 24 Q35 30 29 30 Z" fill="white" fillOpacity="0.8" />
+        </g>
+        <path d="M24 35.5 v2.8 M28 35.5 v2.8" stroke={talon} strokeWidth="1.6" strokeLinecap="round" />
+        <ellipse cx="26" cy="25" rx="10" ry="11.5" fill="white" />
+        <path d="M21 26 l2 1.5 2-1.5 M25 30 l2 1.5 2-1.5 M29 26 l2 1.5 2-1.5" stroke="white" opacity="0.7" strokeWidth="1" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M18.5 13 L19 4.5 L24 10.5 Z M33.5 10.5 L36.5 4.5 L36.5 13 Z" fill="white" />
+        <ellipse cx="29" cy="17" rx="7.2" ry="6" fill="white" fillOpacity="0.8" />
+        {!sleeping && <>
+          <circle cx="26" cy="16.5" r="2.7" fill={amber} />
+          <circle cx="32" cy="16.5" r="2.7" fill={amber} />
+        </>}
+        <SpriteEye sleeping={sleeping} cx="26.4" cy="16.5" r="1.4" />
+        <SpriteEye sleeping={sleeping} cx="32.4" cy="16.5" r="1.4" />
+        <path d="M28.3 19 L29.9 19 L29.1 22 Z" fill={talon} />
+        <g transform={`rotate(${flap}, 22, 19)`}>
+          <path d="M22 18 Q13 20 14 31 Q19 33 24 27 Z" fill="white" fillOpacity="0.8" stroke="oklch(0.38 0.06 55)" strokeWidth="0.6" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function FlyingBat({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const folded = seated || sleeping
+  const flap = folded ? 0 : Math.sin(legPhase * 2) * 34
+  const hover = folded ? 0 : Math.sin(legPhase * 2 + 1) * 1.5
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 4)' : seated ? 'translate(0 3)' : undefined}>
+      <g transform={`translate(0 ${hover})`}>
+        {!folded && <g transform={`rotate(${flap}, 27, 21)`}>
+          <path d="M27 21 Q35 9 47 12 Q43 15 44 19 Q40 17 38 22 Q35 19 32 23 Q30 20 27 24 Z" fill="white" fillOpacity="0.7" />
+        </g>}
+        <path d="M23 32 l-1.5 4.5 M27 32 l1.5 4.5" stroke="white" strokeWidth="1.3" strokeLinecap="round" />
+        <ellipse cx="25" cy="25" rx="5.5" ry="7.5" fill="white" />
+        <path d="M25.5 14.5 L24.5 7 L29 12.5 Z M29.5 12.5 L33 6.5 L32.5 14 Z" fill="white" />
+        <circle cx="29" cy="16" r="4.6" fill="white" />
+        <ellipse cx="32.8" cy="17.2" rx="1.9" ry="1.3" fill="white" fillOpacity="0.8" />
+        <path d="M31 19.4 l0.5 1.6 0.5-1.6 Z M32.4 19.2 l0.45 1.4 0.45-1.4 Z" fill="oklch(0.98 0 0)" />
+        <SpriteEye sleeping={sleeping} cx="30.2" cy="15.3" r="0.95" fill="oklch(0.92 0.1 95)" />
+        {folded
+          ? <path d="M21 19 Q16 26 21 33 Q26 31 25 21 Z" fill="white" fillOpacity="0.8" />
+          : <g transform={`rotate(${-flap}, 23, 21)`}>
+            <path d="M23 21 Q15 9 3 12 Q7 15 6 19 Q10 17 12 22 Q15 19 18 23 Q20 20 23 24 Z" fill="white" fillOpacity="0.8" />
+          </g>}
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function FlutteringButterfly({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const resting = seated || sleeping
+  const open = resting ? 1 : 0.25 + 0.75 * Math.abs(Math.cos(legPhase * 2))
+  const bob = resting ? 0 : Math.sin(legPhase * 2) * 1.5
+  const ink = 'oklch(0.27 0.03 280)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 2)' : seated ? 'translate(0 1)' : undefined}>
+      <g transform={`translate(0 ${bob})`}>
+        <path d="M25 33 l-1.5 5 M28 33 l0 5 M31 32.5 l1.5 5" stroke={ink} strokeWidth="0.7" strokeLinecap="round" />
+        <g transform={`translate(0 30.5) scale(1 ${open}) translate(0 -30.5)`}>
+          <path d="M24 30 C14 32 8 28 9.5 21 C11 16.5 17 17 20 22 C22 26 23 28 24 30 Z" fill="white" fillOpacity="0.8" stroke={ink} strokeWidth="0.7" />
+          <path d="M28 30 C33 22 34 12 29 8 C22 5.5 15 12 18 22 C20 26 24 29 28 30 Z" fill="white" stroke={ink} strokeWidth="0.7" />
+          <path d="M28 30 L26 12 M28 30 L20 16 M24 30 L13 22" stroke={ink} strokeWidth="0.5" fill="none" opacity="0.6" />
+          <circle cx="27.5" cy="10.5" r="1.5" fill="white" fillOpacity="0.7" />
+          <circle cx="22" cy="10.5" r="1.1" fill="white" fillOpacity="0.7" />
+          <circle cx="13" cy="22.5" r="1.2" fill="white" fillOpacity="0.7" />
+        </g>
+        <ellipse cx="26" cy="31.5" rx="7" ry="1.7" fill={ink} />
+        <circle cx="33.5" cy="30.5" r="2" fill={ink} />
+        <path d="M34.5 29 Q37 24 39 23 M33.8 28.8 Q35 23 36.5 21.5" stroke={ink} strokeWidth="0.7" fill="none" strokeLinecap="round" />
+        <circle cx="39" cy="23" r="0.7" fill={ink} />
+        <circle cx="36.5" cy="21.5" r="0.7" fill={ink} />
+        <SpriteEye sleeping={sleeping} cx="34.3" cy="30.1" r="0.7" fill="oklch(0.92 0.02 90)" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function BuzzingBee({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const buzz = seated || sleeping ? 0 : Math.sin(legPhase * 5) * 28
+  const bob = seated || sleeping ? 0 : Math.sin(legPhase * 2) * 1.2
+  const ink = 'oklch(0.24 0.03 60)'
+  const pale = 'oklch(0.95 0.02 90)'
+  const wing = { fill: 'oklch(0.95 0.03 230)', fillOpacity: 0.8, stroke: 'oklch(0.7 0.04 230)', strokeWidth: 0.5 }
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 2.5)' : seated ? 'translate(0 1.5)' : undefined}>
+      <g transform={`translate(0 ${bob})`}>
+        <g transform={`rotate(${-16 - buzz * 0.8}, 27, 23)`}>
+          <ellipse cx="26" cy="15.5" rx="4.2" ry="7.5" transform="rotate(10 26 15.5)" {...wing} />
+        </g>
+        <path d="M22 34 l-1.5 4.4 M26 34.6 l0 4.3 M30 34 l1.5 4.4" stroke={ink} strokeWidth="1" strokeLinecap="round" />
+        <path d="M16 28 L11 29 L16 30.4 Z" fill={ink} />
+        <ellipse cx="25" cy="29" rx="10" ry="6.6" fill="white" />
+        <path d="M20 23.3 Q18.5 29 20 34.7 M25 22.4 Q23.3 29 25 35.6 M30 23.3 Q28.5 29 30 34.7" stroke={ink} strokeWidth="2.2" fill="none" />
+        <circle cx="36" cy="26" r="4.6" fill={ink} />
+        <path d="M37.5 22 Q38.5 17 41.5 16 M35.8 21.6 Q35.5 16.5 37.5 15" stroke={ink} strokeWidth="0.8" fill="none" strokeLinecap="round" />
+        <SpriteEye sleeping={sleeping} cx="37.6" cy="25" r="1.2" fill={pale} />
+        <path d="M37.8 28.3 q1.4 0.8 2.6-0.3" stroke={pale} strokeWidth="0.6" fill="none" strokeLinecap="round" />
+        <g transform={`rotate(${buzz}, 25, 23)`}>
+          <ellipse cx="21.5" cy="15.5" rx="4.8" ry="8" transform="rotate(-22 21.5 15.5)" {...wing} />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function PloddingTurtle({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const stride = Math.sin(legPhase) * 16
+  const nod = seated || sleeping ? 0 : Math.sin(legPhase * 2) * 0.6
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 3)' : seated ? 'translate(0 1.5)' : undefined}>
+      <path d="M9 27 L3 29.5 L9 30.5 Z" fill="white" fillOpacity="0.8" />
+      {[[13, -stride], [18, stride], [33, stride], [38, -stride]].map(([x, angle]) => (
+        <g key={x} transform={`rotate(${sleeping ? 0 : seated ? x < 25 ? 40 : -40 : angle}, ${x}, 28)`}>
+          <path d={`M${x} 28 v${sleeping ? 4 : 8}`} stroke="white" opacity="0.8" strokeWidth="4.2" strokeLinecap="round" />
+        </g>
+      ))}
+      <g transform={sleeping ? 'translate(-6 3)' : `translate(0 ${nod})`}>
+        <path d="M38 27 Q42 22 45 23" stroke="white" opacity="0.8" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+        <circle cx="45.5" cy="23" r="4" fill="white" fillOpacity="0.8" />
+        <SpriteEye sleeping={sleeping} cx="46.6" cy="21.8" r="0.95" />
+        <path d="M46 25.3 q1.4 0.7 2.8-0.4" stroke="oklch(0.3 0.04 130)" strokeWidth="0.6" fill="none" strokeLinecap="round" />
+      </g>
+      <path d="M7 29 Q8 11 25 11 Q42 11 43 29 Z" fill="white" />
+      <path d="M17 13.5 L20 21 H30 L33 13.5 M20 21 L14 28.5 M30 21 L36 28.5 M9.5 21 H16 M34 21 H40.5" stroke="white" opacity="0.7" strokeWidth="1.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6 29 H44" stroke="white" opacity="0.7" strokeWidth="2.6" strokeLinecap="round" />
+    </SeatableSprite>
+  )
+}
+
+function CrawlingOctopus({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const still = seated || sleeping
+  const bob = still ? 0 : Math.abs(Math.sin(legPhase)) * 1.2
+  const reach = sleeping ? 5 : 11
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 5.5)' : seated ? 'translate(0 1)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        {[12, 17, 22, 27, 32, 37].map((x, index) => {
+          const wave = still ? 0 : Math.sin(legPhase + index * 1.1) * 3
+          const curl = index < 3 ? -3 : 3
+          return (
+            <path key={x} d={`M${x} 23 Q${x - 2 + wave} ${23 + reach * 0.6} ${x + wave * 0.5} ${23 + reach} q${curl} 1.5 ${curl * 1.3} -1.2`}
+              stroke="white" opacity={index % 2 ? '0.8' : undefined} strokeWidth="3" fill="none" strokeLinecap="round" />
+          )
+        })}
+        <path d="M10 24 C6 8 22 1 32 6 C40 10 40 20 36 25 C28 28 16 28 10 24 Z" fill="white" />
+        <circle cx="18" cy="12" r="1.5" fill="white" fillOpacity="0.8" />
+        <circle cx="23" cy="8.5" r="1.1" fill="white" fillOpacity="0.8" />
+        <circle cx="14.5" cy="18" r="1" fill="white" fillOpacity="0.8" />
+        <circle cx="31" cy="19" r="2.6" fill="white" fillOpacity="0.7" />
+        <circle cx="36" cy="18.6" r="2.4" fill="white" fillOpacity="0.7" />
+        <SpriteEye sleeping={sleeping} cx="31.6" cy="19.2" r="1.2" />
+        <SpriteEye sleeping={sleeping} cx="36.5" cy="18.8" r="1.1" />
+        <path d="M32.5 23.4 q1.6 1.1 3.2 0" stroke="oklch(0.35 0.1 20)" strokeWidth="0.7" fill="none" strokeLinecap="round" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function ScuttlingCrab({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const step = seated || sleeping ? 0 : Math.sin(legPhase * 2) * 1.6
+  const snap = sleeping ? 0 : Math.max(0, Math.sin(legPhase * 1.5)) * 24
+  const droop = sleeping ? 6 : 0
+  const eyeWhite = 'oklch(0.97 0.01 90)'
+  // The right half mirrors the left half across the shell's middle.
+  const side = (mirror: boolean) => (
+    <g transform={mirror ? 'translate(50 0) scale(-1 1)' : undefined}>
+      {[0, 1, 2].map(index => {
+        const lift = (index % 2 ? -step : step) * (mirror ? -1 : 1)
+        return <path key={index} d={`M${18 - index * 2.5} ${28 + index} l-5 ${2 + lift} l-1.5 ${5 - lift}`}
+          stroke="white" opacity="0.8" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      })}
+      <path d={`M15 25 Q8 ${24 + droop} 8 ${19 + droop}`} stroke="white" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <g transform={`translate(0 ${droop})`}>
+        <path d="M5.5 16.5 Q4 11 6.5 10 Q6.8 13 8 15.5 Z" fill="white" />
+        <g transform={`rotate(${mirror ? snap * 0.6 : snap}, 9, 16.5)`}>
+          <path d="M10.5 16.5 Q12 11 9.5 10 Q9.2 13 8 15.5 Z" fill="white" />
+        </g>
+        <ellipse cx="8" cy="18" rx="3.4" ry="3" fill="white" />
+      </g>
+    </g>
+  )
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 3)' : seated ? 'translate(0 1.5)' : undefined}>
+      {side(false)}
+      {side(true)}
+      <path d={`M22 22 V${15 + droop} M28 22 V${15 + droop}`} stroke="white" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="22" cy={14 + droop} r="2.1" fill={eyeWhite} />
+      <circle cx="28" cy={14 + droop} r="2.1" fill={eyeWhite} />
+      <SpriteEye sleeping={sleeping} cx="22.5" cy={14 + droop} r="1" />
+      <SpriteEye sleeping={sleeping} cx="28.5" cy={14 + droop} r="1" />
+      <ellipse cx="25" cy="27" rx="12" ry="7" fill="white" />
+      <path d="M17 24.5 q2-2 4 0 M29 24.5 q2-2 4 0" stroke="white" opacity="0.7" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+      <path d="M23 29 q2 1.4 4 0" stroke="oklch(0.3 0.08 30)" strokeWidth="0.7" fill="none" strokeLinecap="round" />
+    </SeatableSprite>
+  )
+}
+
+function StompingElephant({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const earFlap = sleeping ? 0 : Math.sin(legPhase * 2) * 7
+  const trunkSwing = sleeping ? 0 : Math.sin(legPhase) * 6
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 8.5)' : seated ? 'translate(0 7) rotate(-14 22 27)' : undefined}>
+      <path d="M8 19 Q4 23 5 29" stroke="white" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+      <path d="M5 29 l-1 2.5 M5 29 l0.8 2.6" stroke="oklch(0.35 0.02 250)" strokeWidth="1" strokeLinecap="round" />
+      <SpriteLegs hips={[12, 16.5, 27, 31.5]} top={27} length={9.5} width={5.2} swing={15}
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <path d={`M${x - 1.8} ${y + 1.5} h3.6`} stroke="white" opacity="0.7" strokeWidth="1" strokeLinecap="round" />} />
+      <ellipse cx="22" cy="21" rx="15" ry="11" fill="white" />
+      <g transform={`rotate(${trunkSwing}, 43, 20)`}>
+        <path d={sleeping ? 'M43 19 Q47 24 46 28 Q45 30 47.5 30.5' : 'M43 19 Q48 26 45.5 32 Q44.5 35 46.5 36'} stroke="white" strokeWidth="3.6" fill="none" strokeLinecap="round" />
+      </g>
+      <circle cx="37" cy="16" r="8.5" fill="white" />
+      <path d="M41 22 Q43.5 25.5 47 25" stroke="oklch(0.96 0.02 90)" strokeWidth="1.7" fill="none" strokeLinecap="round" />
+      <g transform={`rotate(${earFlap}, 34, 11)`}>
+        <path d="M34 9 C26 8 25 18 27 23 C29 27 34 26 36 21 C37 17 37 11 34 9 Z" fill="white" fillOpacity="0.8" stroke="oklch(0.5 0.02 250)" strokeWidth="0.6" />
+      </g>
+      <SpriteEye sleeping={sleeping} cx="40" cy="14" r="1.1" />
+    </SeatableSprite>
+  )
+}
+
+function GallopingGiraffe({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const nod = sleeping ? 0 : Math.sin(legPhase * 2) * 4
+  const tailSwing = Math.sin(legPhase) * 12
+  const spot = 'oklch(0.56 0.11 52)'
+
+  return (
+    <SeatableSprite viewBox="-8 -14 66 53" seat={sleeping ? 'translate(0 11)' : seated ? 'translate(0 10)' : undefined}>
+      <g transform={`rotate(${sleeping ? 40 : seated ? 50 : tailSwing}, 12, 20)`}>
+        <path d="M12 20 Q9 26 9 30" stroke="white" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+        <ellipse cx="9" cy="31" rx="1.4" ry="2.2" fill={spot} />
+      </g>
+      <SpriteLegs hips={[14, 17, 27.5, 30.5]} top={24} length={14} width={2.3} swing={26}
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <path d={`M${x - 1.1} ${y + 0.9} h2.2`} stroke="oklch(0.3 0.03 50)" strokeWidth="1.6" strokeLinecap="round" />} />
+      <ellipse cx="22" cy="21" rx="11.5" ry="6.5" fill="white" />
+      {[[15, 19, 2.2, 1.6], [21, 23.5, 2.4, 1.7], [25.5, 18.5, 2, 1.5], [29.5, 22.5, 1.6, 1.3], [16.5, 24.2, 1.3, 1.1]].map(([cx, cy, rx, ry]) => (
+        <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} fill={spot} />
+      ))}
+      <g transform={`rotate(${sleeping ? -98 : seated ? -6 : nod}, 30, 19)`}>
+        <path d="M26.3 19 L35.8 -2" stroke="white" opacity="0.8" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M28.5 20 L38 -1" stroke="white" strokeWidth="5.2" strokeLinecap="round" />
+        {[[31.8, 12.5], [34.4, 6.6], [36.6, 1.8]].map(([cx, cy]) => (
+          <ellipse key={cx} cx={cx} cy={cy} rx="1.3" ry="1" fill={spot} />
+        ))}
+        <path d="M37.5 -4.5 L36.6 -9 M40 -5 L40.2 -9.6" stroke="white" opacity="0.8" strokeWidth="1.3" strokeLinecap="round" />
+        <circle cx="36.6" cy="-9.3" r="1" fill={spot} />
+        <circle cx="40.2" cy="-9.9" r="1" fill={spot} />
+        <ellipse cx="35.6" cy="-3.6" rx="2.1" ry="0.9" transform="rotate(-25 35.6 -3.6)" fill="white" fillOpacity="0.8" />
+        <ellipse cx="41" cy="-2" rx="5.5" ry="3.2" transform="rotate(18 41 -2)" fill="white" />
+        <ellipse cx="45" cy="0.2" rx="2.3" ry="1.9" fill="white" fillOpacity="0.8" />
+        <circle cx="46.2" cy="-0.2" r="0.45" fill="oklch(0.3 0.03 50)" />
+        <SpriteEye sleeping={sleeping} cx="40.8" cy="-3.2" r="1" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function ProwlingLion({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const tailCurve = Math.sin(legPhase) * 8
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 10)' : seated ? 'translate(0 8.5) rotate(-22 24 23)' : undefined}>
+      <g transform={sleeping ? 'rotate(-40 11 19)' : seated ? 'rotate(30 11 19)' : undefined}>
+        <path d={`M11 19 Q3 ${21 + tailCurve * 0.4} ${4 + tailCurve * 0.3} 30`} stroke="white" strokeWidth="2" fill="none" strokeLinecap="round" />
+        <ellipse cx={4 + tailCurve * 0.3} cy="31" rx="1.6" ry="2.2" fill="white" fillOpacity="0.8" />
+      </g>
+      <SpriteLegs hips={[14, 18, 29, 33]} top={24} length={14} width={3} swing={32}
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <ellipse cx={x + 0.6} cy={y} rx="1.9" ry="1.2" fill="white" fillOpacity="0.7" />} />
+      <ellipse cx="23" cy="20.5" rx="13" ry="7" fill="white" />
+      <g transform={sleeping ? 'translate(-2 6) rotate(10 38 16)' : undefined}>
+        <path d={LION_MANE} fill="white" fillOpacity="0.8" stroke="white" opacity="0.8" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="35.5" cy="11.2" r="1.8" fill="white" />
+        <circle cx="41.5" cy="11.2" r="1.8" fill="white" />
+        <circle cx="39" cy="16.5" r="5.3" fill="white" />
+        <ellipse cx="42" cy="19" rx="2.8" ry="2.1" fill="white" fillOpacity="0.7" />
+        <path d="M43 16.8 L45 17.2 L44 18.6 Z" fill="oklch(0.38 0.07 40)" />
+        <SpriteEye sleeping={sleeping} cx="40.5" cy="15" r="1.05" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function LumberingBear({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const bob = seated || sleeping ? 0 : Math.abs(Math.sin(legPhase)) * 1.4
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 9)' : seated ? 'translate(0 8) rotate(-24 22 26)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        <circle cx="9.5" cy="18" r="2.2" fill="white" />
+        <SpriteLegs hips={[13, 17, 28, 32]} top={26} length={11} width={5} swing={22}
+          legPhase={legPhase} seated={seated} sleeping={sleeping}
+          foot={(x, y) => <path d={`M${x - 1.6} ${y + 1.4} h3.2`} stroke="white" opacity="0.7" strokeWidth="1" strokeLinecap="round" />} />
+        <ellipse cx="22" cy="21.5" rx="14" ry="9.5" fill="white" />
+        <circle cx="26.5" cy="15.5" r="6" fill="white" />
+        <g transform={sleeping ? 'translate(-1 7) rotate(12 38 17)' : undefined}>
+          <circle cx="34.5" cy="11.5" r="2.4" fill="white" />
+          <circle cx="34.5" cy="11.5" r="1.2" fill="white" fillOpacity="0.7" />
+          <circle cx="38" cy="17" r="6.4" fill="white" />
+          <ellipse cx="43.2" cy="19" rx="3.8" ry="2.9" fill="white" fillOpacity="0.8" />
+          <ellipse cx="46.3" cy="17.9" rx="1.4" ry="1.05" fill="oklch(0.22 0.02 50)" />
+          <SpriteEye sleeping={sleeping} cx="39.5" cy="15.3" r="1.1" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function TrottingPig({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const tailCurl = Math.sin(legPhase * 2) * 12
+  const bob = seated || sleeping ? 0 : Math.abs(Math.sin(legPhase)) * 1
+  const hoofColor = 'oklch(0.45 0.06 15)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 7.5)' : seated ? 'translate(0 6.5) rotate(-18 23 27)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        <g transform={`rotate(${sleeping ? 20 : tailCurl}, 11.5, 20)`}>
+          <path d="M11.5 20 q-3.5 -2.5 -2 -5 q2.5 -1.5 2.5 1 q-0.3 2.5 -3.5 1.6" stroke="white" opacity="0.8" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+        </g>
+        <SpriteLegs hips={[15, 18.5, 29, 32.5]} top={27} length={9.5} width={3.2} swing={28}
+          legPhase={legPhase} seated={seated} sleeping={sleeping}
+          foot={(x, y) => <path d={`M${x - 1.1} ${y + 0.7} h2.2`} stroke={hoofColor} strokeWidth="1.4" strokeLinecap="round" />} />
+        <ellipse cx="24" cy="22" rx="13.5" ry="9" fill="white" />
+        <g transform={sleeping ? 'translate(-1 4) rotate(8 38 19)' : undefined}>
+          <circle cx="38" cy="19" r="6.5" fill="white" />
+          <path d="M34 13.5 L35.5 8.5 L39.5 13 Z" fill="white" fillOpacity="0.8" />
+          <ellipse cx="44.3" cy="20.5" rx="2.3" ry="3.1" fill="white" fillOpacity="0.8" />
+          <ellipse cx="44.8" cy="19.4" rx="0.5" ry="0.8" fill="oklch(0.45 0.08 10)" />
+          <ellipse cx="44.8" cy="21.6" rx="0.5" ry="0.8" fill="oklch(0.45 0.08 10)" />
+          <circle cx="38.5" cy="22" r="1.5" fill="white" fillOpacity="0.7" />
+          <SpriteEye sleeping={sleeping} cx="39.5" cy="17" r="1.05" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function GrazingCow({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const tailSwish = Math.sin(legPhase) * 14
+  const ink = 'oklch(0.26 0.01 60)'
+  const outline = { stroke: 'oklch(0.72 0.02 80)', strokeWidth: 0.6 }
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 8.5)' : seated ? 'translate(0 7.5) rotate(-14 22 28)' : undefined}>
+      <g transform={`rotate(${sleeping ? 50 : seated ? 40 : tailSwish}, 9, 16)`}>
+        <path d="M9 16 Q5.5 21 6.5 28" stroke={ink} strokeWidth="1.1" fill="none" strokeLinecap="round" />
+        <ellipse cx="6.6" cy="29" rx="1.3" ry="2" fill={ink} />
+      </g>
+      <SpriteLegs hips={[12, 15.5, 29.5, 33]} top={27} length={10.5} width={3} swing={24}
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <path d={`M${x - 1.1} ${y + 0.8} h2.2`} stroke={ink} strokeWidth="1.6" strokeLinecap="round" />} />
+      <path d="M9 17 Q9 12 15 12 H31 Q36 12 36 17 V25 Q36 30 30 30 H15 Q9 30 9 25 Z" fill="white" {...outline} />
+      <path d="M13 13.5 Q18 12.5 19 16 Q18 20 14 19 Q11 17.5 13 13.5 Z M24 20 Q29 18 31 22 Q30 27 26 26.5 Q22 25 24 20 Z M30 12.6 Q33.5 12.6 34 15 Q32 17 30 15.5 Z" fill={ink} />
+      <g transform={sleeping ? 'translate(-1 5) rotate(10 40 18)' : undefined}>
+        <path d="M37.5 12 Q36 8.5 38.2 7.6 M42.5 11.8 Q44.5 8.5 42.6 7.4" stroke="oklch(0.9 0.03 85)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+        <ellipse cx="35.2" cy="13.5" rx="2.6" ry="1.2" transform="rotate(-25 35.2 13.5)" fill="white" {...outline} />
+        <ellipse cx="40" cy="17" rx="5.2" ry="6.2" fill="white" {...outline} />
+        <path d="M37 13 Q40 11.5 41 14 Q39.5 16.5 37.5 15.5 Z" fill={ink} />
+        <ellipse cx="41.5" cy="22" rx="4.3" ry="3" fill="white" fillOpacity="0.8" />
+        <circle cx="41" cy="22.2" r="0.5" fill={ink} />
+        <circle cx="43.4" cy="22" r="0.5" fill={ink} />
+        <SpriteEye sleeping={sleeping} cx="42" cy="16" r="1.05" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function AmblingSloth({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const sway = seated || sleeping ? 0 : Math.sin(legPhase) * 1
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 7.5)' : seated ? 'translate(0 6) rotate(-20 23 26)' : undefined}>
+      <g transform={`translate(0 ${sway})`}>
+        <SpriteLegs hips={[14, 17.5, 29, 32.5]} top={25} length={11.5} width={3.2} swing={14}
+          legPhase={legPhase} seated={seated} sleeping={sleeping}
+          foot={(x, y) => <path d={`M${x} ${y} l2.4 0.6 M${x} ${y} l2 1.8 M${x} ${y} l1 2.4`} stroke="oklch(0.86 0.03 80)" strokeWidth="0.8" strokeLinecap="round" />} />
+        <ellipse cx="23" cy="21.5" rx="12.5" ry="8.5" fill="white" />
+        <path d="M14 16 l2 2 M19 14 l1.6 2.2 M24 13.5 l1.4 2.3 M29 14.5 l1 2.4" stroke="white" opacity="0.7" strokeWidth="0.9" strokeLinecap="round" />
+        <g transform={sleeping ? 'translate(-1 6) rotate(14 37 18)' : undefined}>
+          <circle cx="37" cy="17.5" r="6.3" fill="white" />
+          <ellipse cx="38.6" cy="18.3" rx="4.5" ry="3.9" fill="white" fillOpacity="0.8" />
+          <ellipse cx="39.4" cy="17.4" rx="2.6" ry="1.25" transform="rotate(-18 39.4 17.4)" fill="oklch(0.42 0.04 50)" />
+          <SpriteEye sleeping={sleeping} cx="39.8" cy="17.2" r="0.9" fill="oklch(0.14 0.01 50)" />
+          <ellipse cx="42.4" cy="18.8" rx="1.1" ry="0.8" fill="oklch(0.25 0.02 50)" />
+          <path d="M39 20.6 q1.8 1.2 3.4 -0.1" stroke="oklch(0.3 0.03 50)" strokeWidth="0.6" fill="none" strokeLinecap="round" />
+        </g>
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function ScurryingHedgehog({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const bob = seated || sleeping ? 0 : Math.abs(Math.sin(legPhase * 2)) * 0.8
+  const nose = 'oklch(0.2 0.02 50)'
+
+  if (sleeping) {
+    return (
+      <SeatableSprite seat="translate(0 0)">
+        <path d={HEDGEHOG_BALL} fill="white" stroke="white" strokeWidth="1" strokeLinejoin="round" />
+        <ellipse cx="33" cy="33" rx="2.6" ry="2" fill="white" fillOpacity="0.8" />
+        <circle cx="35.2" cy="32.8" r="0.9" fill={nose} />
+      </SeatableSprite>
+    )
+  }
+  return (
+    <SeatableSprite seat={seated ? 'translate(0 1.5)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        <SpriteLegs hips={[16, 19, 29, 32]} top={32} length={5.5} width={2.4} swing={38} near="0.8" far="0.8"
+          legPhase={legPhase} seated={seated} />
+        <ellipse cx="25" cy="31" rx="11.5" ry="5.5" fill="white" fillOpacity="0.8" />
+        <path d={HEDGEHOG_SPINES} fill="white" stroke="white" strokeWidth="0.8" strokeLinejoin="round" />
+        <path d="M32 26 Q40 25 45.5 29.5 Q41 33.5 33 33 Z" fill="white" fillOpacity="0.8" />
+        <circle cx="45.5" cy="29.6" r="1.15" fill={nose} />
+        <circle cx="35" cy="25.5" r="1.4" fill="white" fillOpacity="0.7" />
+        <SpriteEye cx="38" cy="28" r="0.95" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function SneakingRaccoon({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const tailSway = Math.sin(legPhase) * 8
+  const ink = 'oklch(0.27 0.01 260)'
+  const tail = 'M12.5 21 Q6 19 2.5 12'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 8.5)' : seated ? 'translate(0 7.5) rotate(-20 23 25)' : undefined}>
+      <g transform={`rotate(${sleeping ? 30 : seated ? 50 : tailSway}, 12, 21)`}>
+        <path d={tail} stroke="white" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d={tail} stroke={ink} strokeWidth="6" fill="none" strokeDasharray="2.2 2.4" strokeDashoffset="-1.2" />
+      </g>
+      <SpriteLegs hips={[15, 18.5, 29, 32.5]} top={26} length={11} width={2.6} swing={30}
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <ellipse cx={x + 0.5} cy={y} rx="1.6" ry="1" fill={ink} />} />
+      <ellipse cx="24" cy="22.5" rx="12" ry="7.5" fill="white" />
+      <g transform={sleeping ? 'translate(-2 6) rotate(12 38 18)' : undefined}>
+        <path d="M33.5 13.5 L34 8.5 L37.5 12 Z M39 11.8 L41.5 7.8 L42 13 Z" fill="white" />
+        <circle cx="38" cy="17.5" r="6" fill="white" />
+        <path d="M41 17 Q47 18.5 47.5 20.5 Q44 23 39.5 21.5 Z" fill="white" fillOpacity="0.8" />
+        <path d="M32.5 15.5 Q38 12.5 43.5 15.8 Q42.5 19.5 38.5 18.2 Q34.5 19 32.5 15.5 Z" fill={ink} />
+        <path d="M33 13.2 Q38 10.8 43 13.6" stroke="white" opacity="0.8" strokeWidth="1" fill="none" strokeLinecap="round" />
+        <SpriteEye sleeping={sleeping} cx="39.8" cy="16" r="1.05" fill="oklch(0.96 0.01 260)" />
+        <circle cx="47.4" cy="20.3" r="1" fill={ink} />
+      </g>
+    </SeatableSprite>
+  )
+}
+
+function BlazingPhoenix({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const flap = seated || sleeping ? 0 : Math.sin(legPhase * 1.6) * 30
+  const flicker = Math.sin(legPhase * 4) * 1.5
+  const gold = 'oklch(0.8 0.15 80)'
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 6)' : seated ? 'translate(0 5)' : undefined}>
+      {!seated && !sleeping && <g transform={`rotate(${flap}, 26, 19)`}>
+        <path d="M26 19 Q33 5 44 4 Q39 8 40 11 Q45 11 46 13 Q40 15 38 17 Q34 18 30 22 Z" fill="white" fillOpacity="0.7" />
+      </g>}
+      {!sleeping && <path d="M23 28.5 l-1 7.5 l-2 1 M27 28.5 l1 7.5 l2 1" stroke={gold} strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+      <path d={`M16 24 Q8 ${27 + flicker} 1 ${24 - flicker} Q6 ${29 + flicker} 2 ${35 + flicker} Q10 32 14 ${33 - flicker} Q14 30 18 27 Z`} fill="white" fillOpacity="0.7" />
+      <path d={`M16 25 Q10 ${28 + flicker * 0.6} 6 ${27 - flicker * 0.6} Q10 30 15 28.5 Z`} fill="white" fillOpacity="0.8" />
+      <ellipse cx="25" cy="23" rx="9.5" ry="6.5" fill="white" />
+      <path d="M29 21 Q31 18 33 18" stroke="white" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d={`M31.5 12 Q29.5 ${5 - flicker} 33 8 Q33 ${2 - flicker} 36 7 Q38.5 ${4 - flicker} 37.5 11.5 Z`} fill="white" fillOpacity="0.7" />
+      <circle cx="34.5" cy="15.5" r="4.6" fill="white" />
+      <path d="M38.6 15 L43 16.5 L38.6 17.8 Z" fill={gold} />
+      <SpriteEye sleeping={sleeping} cx="35.8" cy="14.5" r="1.1" />
+      <g transform={`rotate(${sleeping ? -38 : seated ? -30 : -flap}, 24, 20)`}>
+        <path d="M24 20 Q15 6 4 6 Q9 9 8 12 Q3 12 1 14.5 Q8 15.5 9 17.5 Q5 19.5 6 21.5 Q15 23 24 23 Z" fill="white" fillOpacity="0.8" />
+      </g>
+    </SeatableSprite>
+  )
+}
+
 // Indexed by animal ID, independent of the order in the picker.
 const ANIMAL_SPRITES = [
   RunningDog, RunningCat, RunningBunny, RunningBird, RunningSnake,
@@ -1713,6 +2333,9 @@ const ANIMAL_SPRITES = [
   RunningZombie, RunningTRex, RunningAlligator, SwimmingAnglerfish, SwimmingShark,
   SwimmingWhale, RunningMouse, RunningSnail, RunningGerm, RunningBeer,
   RunningWalrus, SwimmingBlobfish, RunningDice, RunningUnicorn, RunningAnteater, CrawlingCaterpillar, RunningPlatypus,
+  RunningFox, HoppingFrog, WaddlingPenguin, FlyingOwl, FlyingBat, FlutteringButterfly, BuzzingBee, PloddingTurtle,
+  CrawlingOctopus, ScuttlingCrab, StompingElephant, GallopingGiraffe, ProwlingLion, LumberingBear, TrottingPig, GrazingCow,
+  AmblingSloth, ScurryingHedgehog, SneakingRaccoon, BlazingPhoenix,
 ]
 
 function RunningAnimal({ variant, legPhase, pose, paletteId = variant }: {
@@ -1728,7 +2351,7 @@ function RunningAnimal({ variant, legPhase, pose, paletteId = variant }: {
 
 function PeekingAnimal({ variant, side }: { variant: number; side: 'left' | 'right' }) {
   const peekAmount = 12
-  const isLargeAnimal = variant === 8 || variant === 9 || variant === 10 || variant === 13 || variant === 14 || variant === 15 || variant === 16 || variant === 18 || variant === 20 || variant === 21
+  const isLargeAnimal = variant === 8 || variant === 9 || variant === 10 || variant === 13 || variant === 14 || variant === 15 || variant === 16 || variant === 18 || variant === 20 || variant === 21 || [42, 43, 44, 45, 47, 51].includes(variant)
   const isBanana = variant === 11
   
   return (

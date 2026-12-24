@@ -39,7 +39,7 @@ The daily challenge is available at `/daily/` relative to the deployed app URL. 
 
 Open **Garden** and choose one of three randomly offered, labeled eggs. Every species has its own egg design. Select **Rub** in the bottom action bar, then hold and move your finger or pointer over the egg for five seconds to hatch it. Rub your animal to see it bounce and show hearts. Select **Tallies** to return to the main page.
 
-With no tool selected, drag the Garden left or right to explore the meadow, fountain, pond, park bench, forest, and the lake at the far right. You can also use the arrow keys while the landscape is focused. Scroll the mouse wheel to zoom in or out far enough to see the entire Garden at once. Animals roam the entire Garden, even when they're offscreen. They hop onto the fountain, swim in the pond and lake, and climb onto benches to sit down. Birds, dragons, and griffins take off and fly high over the Garden.
+With no tool selected, drag the Garden left or right to explore the meadow, fountain, pond, park bench, forest, and the lake at the far right. You can also use the arrow keys while the landscape is focused. Scroll the mouse wheel to zoom in or out far enough to see the entire Garden at once. Animals roam the entire Garden, even when they're offscreen. They hop onto the fountain, swim in the pond and lake, and climb onto benches to sit down. Birds, owls, bats, butterflies, bees, dragons, griffins, and phoenixes take off and fly high over the Garden.
 
 Animals grow from baby to juvenile to adult on species-specific schedules measured from hatching, even when the app is closed. Garden pets are separate from tile animals and unlocks. Guests save on their device; signed-in gardens sync alongside tallies. If two devices raise different animals before syncing, choose which garden to keep.
 
@@ -50,7 +50,7 @@ Each animal also has a saved gender, shown beside its name when you inspect it.
 
 Garden animals alternate between strolling, looking around, sitting, running, and jumping. Sleeping animals lie on the grass with their eyes closed, using the same shapes as their walking sprites. When two animals meet, they can stop and trade species-specific sounds in speech bubbles.
 
-Mouse and Caterpillar are separate choices for tallies and Garden starter eggs. Existing Mouse Pat selections appear as Mouse without losing their tally data or Garden progress.
+Mouse and Caterpillar are separate choices for tallies and Garden starter eggs. Existing Mouse Pat selections appear as Mouse without losing their tally data or Garden progress. Fox, Frog, Penguin, Owl, Bat, Butterfly, Bee, Turtle, Octopus, Crab, Elephant, Giraffe, Lion, Bear, Pig, Cow, Sloth, Hedgehog, Raccoon, and Phoenix are also available for tallies and Garden eggs, but they don't appear in the daily counting game.
 
 A Garden with an adult male and female has a chance to lay an egg while open. Hearts appear when it is laid. Select the egg to see its warmness and lay time. It hatches after 24 hours even if you leave the Garden. Select **Rub** and move over the egg to warm it for an hour; keeping it warm speeds up incubation by 12.5%. The hatchling takes its species and base affinities from one parent and its colors from the other, whose affinities may also boost one starting stat.
 

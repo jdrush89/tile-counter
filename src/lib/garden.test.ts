@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { ANIMAL_OPTIONS, DAILY_ANIMALS, GARDEN_ANIMALS } from './animals.ts'
+import { getGardenNoise } from './garden-activity.ts'
+import { GARDEN_EGG_DESIGNS } from './garden-eggs.ts'
+import { GARDEN_BASE_AFFINITIES } from './garden-stats.ts'
 import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenCare, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, mergeGardenAdoptions, validateGardenName, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
@@ -17,6 +20,19 @@ test('Platypus is available in the animal pickers and has a garden species profi
   assert.ok(ANIMAL_OPTIONS.some(animal => animal.id === platypus.id))
   assert.ok(DAILY_ANIMALS.some(animal => animal.id === platypus.id))
   assert.ok(GARDEN_SPECIES[platypus.id])
+})
+
+test('every garden species has an egg design, ability profile, and noise', () => {
+  assert.equal(GARDEN_EGG_DESIGNS.length, GARDEN_ANIMALS.length)
+  assert.equal(GARDEN_BASE_AFFINITIES.length, GARDEN_ANIMALS.length)
+  assert.ok(GARDEN_ANIMALS.every(({ id }) => getGardenNoise(id)))
+})
+
+test('the twenty newest species join the tile pickers and Garden but not the daily roster', () => {
+  const added = GARDEN_ANIMALS.filter(animal => animal.id >= 32)
+  assert.deepEqual(added.map(animal => animal.name), ['Fox', 'Frog', 'Penguin', 'Owl', 'Bat', 'Butterfly', 'Bee', 'Turtle', 'Octopus', 'Crab', 'Elephant', 'Giraffe', 'Lion', 'Bear', 'Pig', 'Cow', 'Sloth', 'Hedgehog', 'Raccoon', 'Phoenix'])
+  assert.ok(added.every(({ id }) => ANIMAL_OPTIONS.some(option => option.id === id)))
+  assert.ok(added.every(({ id }) => !DAILY_ANIMALS.some(animal => animal.id === id)))
 })
 
 test('a pet ages while away and reaches each stage at its own exact threshold', () => {

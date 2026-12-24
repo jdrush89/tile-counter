@@ -37,7 +37,8 @@ const SEAT_SIT = [4.5, 8] as const
 
 type Seat = { position: number; reach: number }
 // Sprite IDs of animals that fly around the Garden.
-const FLIERS = new Set([3, 8, 9]) // Bird, Dragon, Griffin
+// Bird, Dragon, Griffin, Owl, Bat, Butterfly, Bee, Phoenix
+const FLIERS = new Set([3, 8, 9, 35, 36, 37, 38, 51])
 
 export function canGardenFly(animalId: number) {
   return FLIERS.has(animalId)
@@ -50,6 +51,9 @@ const NOISES = [
   'Chitter!', 'Rumble!', 'Hss-rawr!', 'Grrr...', 'RAWR!', 'Grunt!',
   'Blub!', 'Chomp!', 'Woooo!', 'Squeak!', 'Schlurp!', 'Achoo!',
   'Fizz!', 'Honk!', 'Glub!', 'Clack!', 'Neigh!', 'Snuffle!', 'Munch munch!', 'Plip!',
+  'Yip yip!', 'Ribbit!', 'Squawk!', 'Hoot!', 'Eek eek!', 'Flutter!', 'Bzzz!', 'Hmph.',
+  'Splorch!', 'Snip snip!', 'Toot!', 'Hmmm!', 'Grrroar!', 'Growl!', 'Oink!', 'Moo!',
+  'Yaaawn...', 'Huff huff!', 'Chirr!', 'Kree-ah!',
 ]
 
 export function getGardenNoise(animalId: number) {
