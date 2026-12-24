@@ -3,6 +3,7 @@ import type { Sport } from '@/lib/garden-game'
 import type { ObstacleKind } from '@/lib/garden-race'
 import { ART_SIZE, CAVE, CLOUDS, HILLS, ObstacleArt, SharkArt, TREES, WALL } from './GardenRaceArt'
 import { dp, vars } from './contest-shared'
+import './GardenContest.css'
 
 // Fish, bees and whirlpools move with time unless the player prefers reduced motion.
 function useClock() {
@@ -45,7 +46,7 @@ function Shark({ left, bottom, scale = 1, flip, time }: PropProps & { time: numb
   </div>
 }
 
-function Racing({ time }: { time: number }) {
+function Racing({ time, calm }: { time: number; calm?: boolean }) {
   return <>
     <Row viewBox="0 0 600 80" edge="top" height="30%">{CLOUDS}</Row>
     <div style={vars({ '--row-bottom': 'var(--ground)' })}>
@@ -53,10 +54,12 @@ function Racing({ time }: { time: number }) {
       <Row viewBox="0 -20 800 120" edge="bottom" height="34%">{TREES}</Row>
     </div>
     <div className="contest-ground"><i /><b /></div>
-    <Hazard kind="thorns" left={22} bottom="calc(var(--ground) * 0.62)" scale={0.9} time={time} />
-    <Hazard kind="hurdle" left={9} bottom="calc(var(--ground) * 0.12)" scale={1.25} time={time} />
-    <Hazard kind="log" left={91} bottom="calc(var(--ground) * 0.1)" scale={1.3} time={time} />
-    <Hazard kind="bees" left={80} bottom="calc(var(--ground) + 12cqh)" scale={0.9} time={time} />
+    {!calm && <>
+      <Hazard kind="thorns" left={22} bottom="calc(var(--ground) * 0.62)" scale={0.9} time={time} />
+      <Hazard kind="hurdle" left={9} bottom="calc(var(--ground) * 0.12)" scale={1.25} time={time} />
+      <Hazard kind="log" left={91} bottom="calc(var(--ground) * 0.1)" scale={1.3} time={time} />
+      <Hazard kind="bees" left={80} bottom="calc(var(--ground) + 12cqh)" scale={0.9} time={time} />
+    </>}
   </>
 }
 
@@ -64,7 +67,7 @@ const BUBBLES = Array.from({ length: 16 }, (_, index) => ({
   x: (index * 37 + 11) % 97, size: 0.35 + ((index * 53) % 70) / 100, duration: 7 + (index * 31) % 8, delay: -((index * 17) % 11),
 }))
 
-function Swimming({ time }: { time: number }) {
+function Swimming({ time, calm }: { time: number; calm?: boolean }) {
   return <>
     <Row viewBox="0 0 800 400" edge="top" height="100%">{CAVE.rays}</Row>
     <Row viewBox="0 0 800 130" edge="top" height="18%">{CAVE.farTop}</Row>
@@ -73,9 +76,11 @@ function Swimming({ time }: { time: number }) {
     <Row viewBox="0 0 800 190" edge="bottom" height="25%">{CAVE.nearBottom}</Row>
     {BUBBLES.map(({ x, size, duration, delay }) => <i key={x} className="contest-bubble"
       style={vars({ '--x': `${x}%`, '--size': `${size}rem`, '--duration': `${duration}s`, '--delay': `${delay}s` })} />)}
-    <Hazard kind="fish" left={13} bottom="40cqh" scale={1.5} time={time} />
-    <Hazard kind="whirlpool" left={90} bottom="22cqh" scale={0.8} time={time} />
-    <Shark left={82} bottom="64cqh" scale={0.75} time={time} />
+    {!calm && <>
+      <Hazard kind="fish" left={13} bottom="40cqh" scale={1.5} time={time} />
+      <Hazard kind="whirlpool" left={90} bottom="22cqh" scale={0.8} time={time} />
+      <Shark left={82} bottom="64cqh" scale={0.75} time={time} />
+    </>}
   </>
 }
 
@@ -83,7 +88,7 @@ const FLAKES = Array.from({ length: 22 }, (_, index) => ({
   x: (index * 43 + 7) % 99, size: 0.18 + ((index * 29) % 40) / 100, duration: 6 + (index * 19) % 7, delay: -((index * 13) % 9),
 }))
 
-function Climbing({ time }: { time: number }) {
+function Climbing({ time, calm }: { time: number; calm?: boolean }) {
   return <>
     <div className="contest-peaks" data-far />
     <div className="contest-peaks" />
@@ -96,10 +101,12 @@ function Climbing({ time }: { time: number }) {
       </svg>
       <b className="contest-ledge" />
     </div>
-    <Hazard kind="rock" left={86} bottom="calc(var(--ground) + 22cqh)" scale={0.8} time={time} />
-    <Hazard kind="rock" left={93} bottom="calc(var(--ground) + 34cqh)" scale={0.55} time={time} flip />
-    <Hazard kind="rock" left={14} bottom="calc(var(--ground) + 4cqh)" scale={1.2} time={time} />
-    <Hazard kind="drift" left={90} bottom="calc(var(--ground) - 1.4rem)" scale={1.3} time={time} />
+    {!calm && <>
+      <Hazard kind="rock" left={86} bottom="calc(var(--ground) + 22cqh)" scale={0.8} time={time} />
+      <Hazard kind="rock" left={93} bottom="calc(var(--ground) + 34cqh)" scale={0.55} time={time} flip />
+      <Hazard kind="rock" left={14} bottom="calc(var(--ground) + 4cqh)" scale={1.2} time={time} />
+      <Hazard kind="drift" left={90} bottom="calc(var(--ground) - 1.4rem)" scale={1.3} time={time} />
+    </>}
   </>
 }
 
@@ -155,11 +162,11 @@ function Fighting() {
   </>
 }
 
-// What the Garden's competition screen looks like behind the animal, chosen by the day's sport.
-export const ContestScene = memo(function ContestScene({ sport }: { sport: Sport }) {
+// What the Garden's competition screen looks like behind the animal, chosen by the day's sport. A calm scene leaves out the hazards.
+export const ContestScene = memo(function ContestScene({ sport, calm }: { sport: Sport; calm?: boolean }) {
   const time = useClock()
   return <div className="contest-scene" data-sport={sport} aria-hidden="true">
-    {sport === 'Racing' ? <Racing time={time} /> : sport === 'Swimming' ? <Swimming time={time} />
-      : sport === 'Climbing' ? <Climbing time={time} /> : <Fighting />}
+    {sport === 'Racing' ? <Racing time={time} calm={calm} /> : sport === 'Swimming' ? <Swimming time={time} calm={calm} />
+      : sport === 'Climbing' ? <Climbing time={time} calm={calm} /> : <Fighting />}
   </div>
 })
