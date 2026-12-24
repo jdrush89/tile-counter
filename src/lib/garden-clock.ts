@@ -1,7 +1,7 @@
 import type { GardenActivity } from './garden-activity.ts'
 
 // All other species are diurnal, including the fantasy creatures not listed here.
-const NOCTURNAL = new Set([1, 4, 7, 8, 10, 13, 15, 17, 18, 19, 21, 22, 29, 32, 35, 36, 40, 48, 49, 50])
+const NOCTURNAL = new Set([1, 4, 7, 8, 10, 13, 15, 17, 18, 19, 21, 22, 29, 32, 35, 36, 40, 48, 49, 50, 52])
 
 export function getGardenTime(at: number) {
   const hour = new Date(at).getHours()
