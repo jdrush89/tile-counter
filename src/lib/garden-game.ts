@@ -21,8 +21,16 @@ export const STAT_LABELS: Record<Stat, string> = {
 }
 export const TREATS = ['apple', 'berries', 'biscuit', 'love'] as const
 export const DECORATIONS = ['bench', 'arch', 'treehouse'] as const
+// One-of-a-kind pieces; the shop offers a different few each day.
+export const FURNITURE = [
+  'gnome', 'toadstool', 'sofa', 'rocker', 'birdbath', 'planter', 'cafe', 'wheelbarrow',
+  'haybale', 'lamp', 'swing', 'hammock', 'firepit', 'picnic', 'lounger',
+] as const
+export const DAILY_FURNITURE = 3
 export type Treat = typeof TREATS[number]
 export type Decoration = typeof DECORATIONS[number]
+export type Furniture = typeof FURNITURE[number]
+export type Scenery = Decoration | Furniture
 export const SHOP = {
   apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] as Stat[] },
   berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] as Stat[] },
@@ -31,6 +39,21 @@ export const SHOP = {
   bench: { name: 'Meadow bench', cost: 45 },
   arch: { name: 'Rose arch', cost: 75 },
   treehouse: { name: 'Tree house', cost: 120 },
+  gnome: { name: 'Garden gnome', cost: 25 },
+  toadstool: { name: 'Toadstool stool', cost: 30 },
+  sofa: { name: 'Wicker sofa', cost: 90 },
+  rocker: { name: 'Rocking chair', cost: 55 },
+  birdbath: { name: 'Birdbath', cost: 50 },
+  planter: { name: 'Flower planter', cost: 35 },
+  cafe: { name: 'Café table', cost: 70 },
+  wheelbarrow: { name: 'Wheelbarrow', cost: 40 },
+  haybale: { name: 'Hay bale', cost: 30 },
+  lamp: { name: 'Lamp post', cost: 40 },
+  swing: { name: 'Garden swing', cost: 85 },
+  hammock: { name: 'Hammock', cost: 80 },
+  firepit: { name: 'Fire pit', cost: 55 },
+  picnic: { name: 'Picnic table', cost: 65 },
+  lounger: { name: 'Sun lounger', cost: 60 },
 } as const
 export const TREAT_BONUS = 5
 export const TREAT_MS = 30 * 60_000
@@ -50,7 +73,7 @@ const competition = z.object({
 })
 export const gameEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('count'), at, date, coins: z.number().int().min(0).max(100) }),
-  z.object({ kind: z.literal('buy'), at, id: z.string(), item: z.enum([...TREATS, ...DECORATIONS]) }),
+  z.object({ kind: z.literal('buy'), at, id: z.string(), item: z.enum([...TREATS, ...DECORATIONS, ...FURNITURE]) }),
   z.object({ kind: z.literal('use'), at, id: z.string(), item: z.enum(TREATS), pet: z.string() }),
   z.object({ kind: z.literal('mate'), at, id: z.string(), pets: z.tuple([z.string(), z.string()]) }),
   competition,
@@ -72,6 +95,17 @@ export function sportForDate(key: string): Sport {
   const before = pick(day - 1, SPORTS)
   const after = pick(day + 1, SPORTS)
   return pick(day, SPORTS.filter(sport => sport !== before && sport !== after))
+}
+
+// The same three pieces of furniture on every device for a given local date.
+export function furnitureForDate(key: string): Furniture[] {
+  const random = dailyRandom(`furniture:${key}`)
+  const pool = [...FURNITURE]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool.slice(0, DAILY_FURNITURE)
 }
 
 function eventKey(event: GameEvent) {
@@ -125,7 +159,7 @@ export type Training = {
 
 export function gardenProgress(events: GameEvent[]) {
   const stock: Record<Treat, number> = { apple: 0, berries: 0, biscuit: 0, love: 0 }
-  const decorations = new Set<Decoration>()
+  const decorations = new Set<Scenery>()
   const training = new Map<string, Training>()
   const competitions = new Map<string, Competition>()
   const trophies: Competition[] = []
