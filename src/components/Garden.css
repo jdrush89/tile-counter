@@ -122,6 +122,7 @@
   /* Fliers cruise up to this high, staying clear of the buttons along the top. */
   --garden-flight-height: max(4rem, calc(100cqh - var(--garden-ground-height) - 13rem));
   --garden-pond-depth: min(calc(var(--garden-ground-height) * 0.62), 6.5rem, calc(var(--garden-pond-width) * 0.3));
+  --garden-lake-depth: min(calc(var(--garden-ground-height) * 0.9), 9rem);
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -261,9 +262,24 @@
 .garden-pond-deep { fill: oklch(0.58 0.115 228); }
 .garden-pond-shine { fill: none; stroke: oklch(0.86 0.06 215); stroke-width: 2; stroke-linecap: round; opacity: 0.7; }
 .garden-lily { fill: oklch(0.55 0.15 142); }
-.garden-pond-water { z-index: 4; pointer-events: none; }
+.garden-lake, .garden-lake-water {
+  position: absolute;
+  top: calc(100% - var(--garden-ground-height));
+  left: 342cqw;
+  /* Past the Garden's right edge, so the far end of the lake has no bank. */
+  width: calc(var(--garden-width) * 100cqw - 318cqw);
+  height: var(--garden-lake-depth);
+  overflow: visible;
+}
+.garden-lake-bed { fill: #c7a26c; }
+.garden-lake-fill { fill: url(#garden-lake-depth); }
+.garden-lake-shallows { stop-color: oklch(0.63 0.11 222); }
+.garden-lake-depths { stop-color: oklch(0.4 0.1 248); }
+.garden-lake-stones { fill: oklch(0.42 0.045 240); }
+.garden-pond-water, .garden-lake-water { z-index: 4; pointer-events: none; }
 .garden-pond-water path { fill: oklch(0.7 0.11 218 / 0.55); }
-.garden-pond-water .garden-pond-surface { fill: none; stroke: oklch(0.92 0.05 210 / 0.8); stroke-width: 2; }
+.garden-lake-water path { fill: url(#garden-lake-depth); fill-opacity: 0.6; }
+:is(.garden-pond-water, .garden-lake-water) .garden-pond-surface { fill: none; stroke: oklch(0.92 0.05 210 / 0.8); stroke-width: 2; }
 .garden-reeds {
   position: absolute;
   bottom: calc(var(--garden-ground-height) - 0.5rem);
@@ -271,8 +287,9 @@
   width: auto;
   translate: -50% 0;
 }
-.garden-reeds-left { left: calc(176cqw - var(--garden-pond-width) * 0.47); }
-.garden-reeds-right { left: calc(176cqw + var(--garden-pond-width) * 0.47); }
+.garden-reeds-pond-left { left: calc(176cqw - var(--garden-pond-width) * 0.47); }
+.garden-reeds-pond-right { left: calc(176cqw + var(--garden-pond-width) * 0.47); }
+.garden-reeds-lake { left: calc(342cqw + 1.5cqw); }
 .garden-reed-stem { fill: none; stroke: oklch(0.5 0.12 135); stroke-width: 3; stroke-linecap: round; }
 .garden-reed-head { fill: #75482e; }
 .garden-park-bench {
@@ -293,7 +310,7 @@
 @keyframes garden-fountain-flow { to { stroke-dashoffset: -9; } }
 .garden-forest {
   left: 246cqw;
-  right: 7.5cqw;
+  width: 86.5cqw;
   height: min(52cqh, 42cqw, 24rem);
 }
 .garden-tree {
@@ -306,7 +323,7 @@
 .garden-tree:nth-child(odd) { fill: oklch(0.59 0.14 145); }
 .garden-tree.garden-tree-distant { fill: oklch(0.68 0.085 162); }
 .garden-tree-trunk { fill: #785541; }
-.garden-scene[data-time="night"] :is(.garden-fountain, .garden-forest, .garden-pond, .garden-pond-water, .garden-reeds, .garden-park-bench) { filter: brightness(0.64); }
+.garden-scene[data-time="night"] :is(.garden-fountain, .garden-forest, .garden-pond, .garden-pond-water, .garden-lake, .garden-lake-water, .garden-reeds, .garden-park-bench) { filter: brightness(0.64); }
 
 .garden-scene[data-time="dawn"] { background-color: oklch(0.87 0.11 53); }
 .garden-scene[data-time="dusk"] { background-color: oklch(0.65 0.15 327); }

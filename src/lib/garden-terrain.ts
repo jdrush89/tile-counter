@@ -7,14 +7,14 @@ export type GardenTerrain = {
   fountain?: { center: number; width: number }
   // Seat tops, measured as height above the ground.
   seats: readonly { left: number; right: number; height: number }[]
-  pond?: { left: number; right: number }
+  // Ponds and lakes animals can swim in, and how far their shallow banks reach in from each side.
+  waters: readonly { left: number; right: number; bank: number }[]
 }
 
 export type GardenSeat = { position: number; reach: number }
 
 // How much of a fully swimming animal is below the water.
 export const SWIM_DEPTH = 0.45
-const BANK = 0.2
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 
@@ -40,12 +40,11 @@ export function riseAt(terrain: GardenTerrain, x: number) {
   return rise
 }
 
-// 0 on dry land, easing to 1 past the shallow banks of the pond.
+// 0 on dry land, easing to 1 past the shallow banks of a pond or lake.
 export function swimAt(terrain: GardenTerrain, x: number) {
-  const { pond } = terrain
-  if (!pond || x <= pond.left || x >= pond.right) return 0
-  const bank = (pond.right - pond.left) * BANK
-  return Math.min(1, (x - pond.left) / bank, (pond.right - x) / bank)
+  const water = terrain.waters.find(({ left, right }) => x > left && x < right)
+  if (!water) return 0
+  return Math.min(1, (x - water.left) / water.bank, (water.right - x) / water.bank)
 }
 
 // Where an animal of this width sits squarely on each seat.

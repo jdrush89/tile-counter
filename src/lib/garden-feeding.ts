@@ -15,7 +15,7 @@ export type GardenFood = {
 export function stepGardenFeeding(
   pets: readonly GardenActivity[], bags: readonly GardenFood[], now: number, dt: number,
   paused: ReadonlySet<string>, reduced: boolean, halfWidths: ReadonlyMap<string, number>,
-  wantsFood: (id: string) => boolean,
+  wantsFood: (id: string) => boolean, pace = 1,
 ) {
   const food = new Map(bags.filter(bag => now - bag.droppedAt < GARDEN_FOOD_LIFETIME).map(bag => [bag.id, bag]))
   const busy = new Set(paused)
@@ -50,13 +50,13 @@ export function stepGardenFeeding(
     const { bag, goal, distance, facing } = target
     busy.add(pet.id)
     const foodId = bag.id
-    const step = reduced ? distance : Math.min(distance, FOOD_RUN_SPEED * dt)
+    const step = reduced ? distance : Math.min(distance, FOOD_RUN_SPEED * pace * dt)
     if (step === distance) {
       const first = arrivals.get(foodId)
       if (!first || distance < first.distance) arrivals.set(foodId, { id: pet.id, distance })
     }
     const x = step === distance ? goal : pet.x + Math.sign(goal - pet.x) * step / span
-    return { ...pet, x, facing, action: 'run' as const, stride: pet.stride + step / span * 64, elapsed: 0, duration: 0.8, partner: undefined, foodId, seeking: undefined }
+    return { ...pet, x, facing, action: 'run' as const, stride: pet.stride + step / span * 64 / pace, elapsed: 0, duration: 0.8, partner: undefined, foodId, seeking: undefined }
   })
 
   for (const id of arrivals.keys()) food.delete(id)

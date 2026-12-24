@@ -6,7 +6,7 @@ const terrain: GardenTerrain = {
   edge: 100, width: 1000, ground: 400,
   fountain: { center: 500, width: 180 },
   seats: [{ left: 700, right: 800, height: 30 }],
-  pond: { left: 900, right: 1100 },
+  waters: [{ left: 900, right: 1100, bank: 40 }, { left: 1200, right: 3000, bank: 112 }],
 }
 
 test('walker positions map to centres within the track and back', () => {
@@ -16,7 +16,7 @@ test('walker positions map to centres within the track and back', () => {
   assert.equal(walkerPosition(terrain, 5000, 60), 1)
 })
 
-test('the fountain tiers and bench seats raise animals; the pond deepens past its banks', () => {
+test('the fountain tiers and bench seats raise animals; ponds and lakes deepen past short banks', () => {
   assert.equal(riseAt(terrain, 500), 48)
   assert.equal(riseAt(terrain, 530), 18)
   assert.equal(riseAt(terrain, 600), 0)
@@ -25,6 +25,9 @@ test('the fountain tiers and bench seats raise animals; the pond deepens past it
   assert.equal(swimAt(terrain, 920), 0.5)
   assert.equal(swimAt(terrain, 1000), 1)
   assert.equal(swimAt(terrain, 1090), 0.25)
+  assert.equal(swimAt(terrain, 1150), 0)
+  assert.equal(swimAt(terrain, 1256), 0.5)
+  assert.equal(swimAt(terrain, 1400), 1)
 })
 
 test('seats are centred under the animal and reachable from nearby', () => {
