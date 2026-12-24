@@ -61,6 +61,8 @@ export const GARDEN_BASE_AFFINITIES = [
   [18, 90, 50, 82, 46, 86, 54, 18, 10], // Hedgehog
   [36, 60, 70, 88, 90, 74, 62, 46, 76], // Raccoon
   [70, 95, 82, 86, 80, 90, 40, 5, 95], // Phoenix
+  [22, 95, 55, 70, 48, 90, 28, 86, 8], // Axolotl
+  [30, 95, 90, 38, 20, 84, 10, 44, 26], // Tardigrade
 ] as const satisfies readonly Profile[]
 
 export function assignGardenStats(animalId: number, identity: string, allowPerks = true): GardenStats {

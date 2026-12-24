@@ -28,9 +28,9 @@ test('every garden species has an egg design, ability profile, and noise', () =>
   assert.ok(GARDEN_ANIMALS.every(({ id }) => getGardenNoise(id)))
 })
 
-test('the twenty newest species join the tile pickers and Garden but not the daily roster', () => {
+test('species added after Platypus join the tile pickers and Garden but not the daily roster', () => {
   const added = GARDEN_ANIMALS.filter(animal => animal.id >= 32)
-  assert.deepEqual(added.map(animal => animal.name), ['Fox', 'Frog', 'Penguin', 'Owl', 'Bat', 'Butterfly', 'Bee', 'Turtle', 'Octopus', 'Crab', 'Elephant', 'Giraffe', 'Lion', 'Bear', 'Pig', 'Cow', 'Sloth', 'Hedgehog', 'Raccoon', 'Phoenix'])
+  assert.deepEqual(added.map(animal => animal.name), ['Fox', 'Frog', 'Penguin', 'Owl', 'Bat', 'Butterfly', 'Bee', 'Turtle', 'Octopus', 'Crab', 'Elephant', 'Giraffe', 'Lion', 'Bear', 'Pig', 'Cow', 'Sloth', 'Hedgehog', 'Raccoon', 'Phoenix', 'Axolotl', 'Tardigrade'])
   assert.ok(added.every(({ id }) => ANIMAL_OPTIONS.some(option => option.id === id)))
   assert.ok(added.every(({ id }) => !DAILY_ANIMALS.some(animal => animal.id === id)))
 })

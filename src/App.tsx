@@ -2325,6 +2325,89 @@ function BlazingPhoenix({ legPhase, seated, sleeping }: AnimalSpriteProps) {
   )
 }
 
+function WigglingAxolotl({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const sway = seated || sleeping ? 0 : Math.sin(legPhase) * 9
+  const ripple = sleeping ? 0 : Math.sin(legPhase * 2) * 5
+  const ink = 'oklch(0.3 0.04 0)'
+  // Fluffy gill stalks: overlapping round dots along each stalk give it a scalloped edge.
+  const gill = (x: number, y: number, angle: number, length: number, opacity: string) => {
+    const d = `M0 0 Q-1 ${-length / 2} -0.4 ${-length}`
+    return (
+      <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${angle + ripple})`}>
+        <path d={d} stroke="white" opacity={opacity} strokeWidth="1.3" fill="none" strokeLinecap="round" />
+        <path d={d} stroke="white" opacity={opacity} strokeWidth="2.7" strokeDasharray="0 2.1" strokeDashoffset="-1.6" fill="none" strokeLinecap="round" />
+      </g>
+    )
+  }
+
+  return (
+    <SeatableSprite seat={sleeping ? 'translate(0 4.5)' : seated ? 'translate(0 3) rotate(-10 18 34)' : undefined}>
+      <g transform={`rotate(${sleeping ? 6 : seated ? 14 : sway}, 14, 28.5)`}>
+        <path d="M22 23.5 Q14 20 4 22 Q0 23 1.5 25.5 Q6 30.5 14 32.5 L15 25 Z" fill="white" fillOpacity="0.8" />
+      </g>
+      <SpriteLegs hips={[17, 20, 30, 33]} top={30.5} length={7} width={2.2} swing={34} near="0.85" far="0.85"
+        legPhase={legPhase} seated={seated} sleeping={sleeping}
+        foot={(x, y) => <path d={`M${x} ${y}l-1.4 0.9M${x} ${y}l0.2 1.4M${x} ${y}l1.5 0.8`} stroke="white" opacity="0.85" strokeWidth="0.9" strokeLinecap="round" />} />
+      <ellipse cx="24" cy="28.5" rx="12" ry="5.5" fill="white" />
+      <ellipse cx="26" cy="31.2" rx="9" ry="2.4" fill="white" fillOpacity="0.85" />
+      {gill(37.5, 20.5, -8, 7, '0.85')}
+      {[[34.5, 20.5, -18, 8], [33.5, 22.5, -48, 7.5], [33.2, 25, -76, 5.5]].map(([x, y, angle, length]) => gill(x, y, angle, length, '0.6'))}
+      <ellipse cx="38" cy="25" rx="7.5" ry="5.8" fill="white" />
+      <SpriteEye sleeping={sleeping} cx="41.5" cy="23" r="0.95" fill={ink} />
+      <path d="M40.5 27.6 Q43 29.6 45.3 27" stroke={ink} strokeOpacity="0.55" strokeWidth="0.8" fill="none" strokeLinecap="round" />
+    </SeatableSprite>
+  )
+}
+
+function BumblingTardigrade({ legPhase, seated, sleeping }: AnimalSpriteProps) {
+  const ink = 'oklch(0.3 0.03 70)'
+  const creases = (top: number, bottom: number, xs: number[]) => xs.map(x =>
+    <path key={x} d={`M${x} ${top} q-1.4 ${(bottom - top) / 2} 0 ${bottom - top}`} stroke="white" opacity="0.5" strokeWidth="0.75" fill="none" strokeLinecap="round" />)
+
+  // When it sleeps, it pulls in its legs and curls up into a barrel-shaped tun.
+  if (sleeping) {
+    return (
+      <SeatableSprite seat="translate(0 0)">
+        <ellipse cx="24" cy="32" rx="13" ry="7" fill="white" />
+        {creases(25.5, 38.5, [15, 20, 25, 30])}
+        <ellipse cx="35.5" cy="32.5" rx="3.6" ry="4.4" fill="white" fillOpacity="0.8" />
+        <SpriteEye sleeping cx="36" cy="31" r="0.8" fill={ink} />
+      </SeatableSprite>
+    )
+  }
+
+  const bob = seated ? 0 : Math.abs(Math.sin(legPhase * 2)) * 0.6
+  const leg = (x: number, index: number, far: boolean) => {
+    const angle = seated ? index < 2 ? 40 : -40 : Math.sin(legPhase - index * 0.9 + (far ? Math.PI : 0)) * 24
+    return (
+      <g key={`${far}${x}`} transform={`rotate(${angle}, ${x}, 30.5)`}>
+        <path d={`M${x} 30.5v5`} stroke="white" opacity="0.8" strokeWidth="3.6" strokeLinecap="round" />
+        <path d={`M${x - 0.9} 36.6q-0.4 1.5 0.8 2M${x + 0.9} 36.6q0.2 1.5 1.4 1.7`} stroke={ink} strokeOpacity={far ? 0.5 : 0.8} strokeWidth="0.6" fill="none" strokeLinecap="round" />
+      </g>
+    )
+  }
+  const hips = [11, 18.5, 26, 33.5]
+
+  return (
+    <SeatableSprite seat={seated ? 'translate(0 1.5)' : undefined}>
+      <g transform={`translate(0 ${-bob})`}>
+        {hips.map((x, index) => leg(x + 2.5, index, true))}
+        <ellipse cx="11" cy="27" rx="6" ry="5.6" fill="white" />
+        <ellipse cx="18" cy="26.2" rx="6.5" ry="6.6" fill="white" />
+        <ellipse cx="26" cy="26" rx="6.5" ry="6.9" fill="white" />
+        <ellipse cx="33" cy="26.4" rx="6.5" ry="6.4" fill="white" />
+        {creases(20.5, 31.5, [14.5, 22, 29.5])}
+        {hips.map((x, index) => leg(x, index, false))}
+        <ellipse cx="40" cy="26.5" rx="5.5" ry="5.8" fill="white" />
+        <path d="M36.5 20.6 q-1.2 6 0 11.8" stroke="white" opacity="0.5" strokeWidth="0.75" fill="none" strokeLinecap="round" />
+        <ellipse cx="45.3" cy="27.5" rx="1.6" ry="1.9" fill="white" fillOpacity="0.8" />
+        <ellipse cx="45.8" cy="27.5" rx="0.65" ry="1" fill={ink} fillOpacity="0.7" />
+        <SpriteEye cx="41.8" cy="24.2" r="0.75" fill={ink} />
+      </g>
+    </SeatableSprite>
+  )
+}
+
 // Indexed by animal ID, independent of the order in the picker.
 const ANIMAL_SPRITES = [
   RunningDog, RunningCat, RunningBunny, RunningBird, RunningSnake,
@@ -2335,7 +2418,7 @@ const ANIMAL_SPRITES = [
   RunningWalrus, SwimmingBlobfish, RunningDice, RunningUnicorn, RunningAnteater, CrawlingCaterpillar, RunningPlatypus,
   RunningFox, HoppingFrog, WaddlingPenguin, FlyingOwl, FlyingBat, FlutteringButterfly, BuzzingBee, PloddingTurtle,
   CrawlingOctopus, ScuttlingCrab, StompingElephant, GallopingGiraffe, ProwlingLion, LumberingBear, TrottingPig, GrazingCow,
-  AmblingSloth, ScurryingHedgehog, SneakingRaccoon, BlazingPhoenix,
+  AmblingSloth, ScurryingHedgehog, SneakingRaccoon, BlazingPhoenix, WigglingAxolotl, BumblingTardigrade,
 ]
 
 function RunningAnimal({ variant, legPhase, pose, paletteId = variant }: {

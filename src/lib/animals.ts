@@ -65,6 +65,8 @@ export const GARDEN_ANIMALS = [
   { id: 49, name: 'Hedgehog', unlockAt: 0 },
   { id: 50, name: 'Raccoon', unlockAt: 0 },
   { id: 51, name: 'Phoenix', unlockAt: 0 },
+  { id: 52, name: 'Axolotl', unlockAt: 0 },
+  { id: 53, name: 'Tardigrade', unlockAt: 0 },
   ...UNLOCKABLE_ANIMALS,
 ]
 export const ANIMAL_OPTIONS = [{ id: NO_ANIMAL, name: 'No animal', unlockAt: 0 }, ...GARDEN_ANIMALS]
