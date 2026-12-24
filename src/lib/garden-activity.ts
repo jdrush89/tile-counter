@@ -37,7 +37,7 @@ const SEAT_SIT = [4.5, 8] as const
 
 type Seat = { position: number; reach: number }
 // Sprite IDs of animals that fly around the Garden.
-const FLIERS = new Set([3])
+const FLIERS = new Set([3, 8, 9]) // Bird, Dragon, Griffin
 
 export function canGardenFly(animalId: number) {
   return FLIERS.has(animalId)
@@ -91,6 +91,8 @@ function startChat(pet: GardenActivity, other: GardenActivity, replies: boolean)
 export function stepGardenActivity(
   pets: readonly GardenActivity[], dt: number, paused: ReadonlySet<string>,
   reduced: boolean, random = Math.random, seats?: ReadonlyMap<string, readonly Seat[]>,
+  // Scales speeds and distances, which are shares of the walking track, so they stay steady on screen in a wider Garden.
+  pace = 1,
 ): GardenActivity[] {
   const awake = new Set(pets.filter(pet => pet.action !== 'sleep').map(pet => pet.id))
   const next = pets.map(pet => {
@@ -101,7 +103,7 @@ export function stepGardenActivity(
     const elapsed = Math.min(pet.duration, pet.elapsed + dt)
     const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED
       : pet.action === 'fly' ? FLY_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
-    let x = Math.max(0, Math.min(1, pet.x + speed * (elapsed - pet.elapsed) * pet.facing))
+    let x = Math.max(0, Math.min(1, pet.x + speed * pace * (elapsed - pet.elapsed) * pet.facing))
     const flying = pet.action === 'fly'
     // Fliers turn back at the edge of the Garden instead of landing there.
     const turning = !reduced && (pet.action === 'look' && pet.elapsed < pet.duration / 2 && elapsed >= pet.duration / 2
@@ -114,7 +116,7 @@ export function stepGardenActivity(
       ...pet, x, elapsed: reachedEdge || arrived ? pet.duration : elapsed,
       chatCooldown: Math.max(0, pet.chatCooldown - dt),
       facing: turning ? pet.facing === 1 ? -1 as const : 1 as const : pet.facing,
-      stride: pet.stride + (walkingOrRunning || flying ? Math.abs(x - pet.x) * 64 : 0),
+      stride: pet.stride + (walkingOrRunning || flying ? Math.abs(x - pet.x) * 64 / pace : 0),
     }
   })
 
@@ -132,7 +134,7 @@ export function stepGardenActivity(
         const { position } = nearby[Math.floor(random() * nearby.length)]
         next[i] = {
           ...pet, action: 'walk', facing: position >= pet.x ? 1 : -1, elapsed: 0, partner: undefined, seeking: position,
-          duration: Math.min(15, Math.abs(position - pet.x) / WALK_SPEED + 0.5),
+          duration: Math.min(15, Math.abs(position - pet.x) / (WALK_SPEED * pace) + 0.5),
         }
         continue
       }
@@ -140,7 +142,7 @@ export function stepGardenActivity(
     if (isSocial(pet) && next.length > 1 && random() < 0.55) {
       const partnerIndex = next.findIndex(other => {
         const distance = Math.abs(pet.x - other.x)
-        return other.id !== pet.id && !paused.has(other.id) && isSocial(other) && distance >= 0.055 && distance <= CHAT_DISTANCE
+        return other.id !== pet.id && !paused.has(other.id) && isSocial(other) && distance >= 0.055 * pace && distance <= CHAT_DISTANCE * pace
       })
       if (partnerIndex !== -1) {
         const partner = next[partnerIndex]
@@ -163,24 +165,24 @@ export function stepGardenActivity(
 
 // Two lovers run to either side of the nest, then face each other. Sleepers mate where they lie.
 export function courtGardenPets(
-  pets: readonly GardenActivity[], pair: readonly [string, string], nest: number, dt: number, reduced: boolean,
+  pets: readonly GardenActivity[], pair: readonly [string, string], nest: number, dt: number, reduced: boolean, pace = 1,
 ): { pets: GardenActivity[]; met: boolean } {
   const lovers = pair.map(id => pets.find(pet => pet.id === id))
   if (!lovers[0] || !lovers[1]) return { pets: [...pets], met: true }
   const [left, right] = lovers[0].x <= lovers[1].x ? lovers : [lovers[1], lovers[0]]
-  const spots = new Map([[left!.id, Math.max(0, nest - COURTING_GAP)], [right!.id, Math.min(1, nest + COURTING_GAP)]])
+  const spots = new Map([[left!.id, Math.max(0, nest - COURTING_GAP * pace)], [right!.id, Math.min(1, nest + COURTING_GAP * pace)]])
   const asleep = left!.action === 'sleep' || right!.action === 'sleep'
   let met = true
   const next = pets.map(pet => {
     const spot = spots.get(pet.id)
     if (spot === undefined || asleep) return pet
     const gap = spot - pet.x
-    const step = reduced ? Math.abs(gap) : RUN_SPEED * dt
+    const step = reduced ? Math.abs(gap) : RUN_SPEED * pace * dt
     if (Math.abs(gap) > step) {
       met = false
       const x = pet.x + Math.sign(gap) * step
       return { ...pet, x, action: 'run' as const, facing: gap > 0 ? 1 as const : -1 as const,
-        stride: pet.stride + step * 64, elapsed: 0, duration: 1, partner: undefined, seeking: undefined }
+        stride: pet.stride + step * 64 / pace, elapsed: 0, duration: 1, partner: undefined, seeking: undefined }
     }
     return { ...pet, x: spot, action: 'look' as const, facing: pet.id === left!.id ? 1 as const : -1 as const,
       elapsed: 0, duration: 1.4, partner: undefined }

@@ -89,7 +89,9 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
   )
 }
 
-const GARDEN_WIDTH = 3.4 // In viewport widths.
+const GARDEN_WIDTH = 4.6 // In viewport widths.
+// Animal speeds are shares of the walking track, tuned for a Garden 3.4 viewports wide.
+const GARDEN_PACE = 3.4 / GARDEN_WIDTH
 const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
 // A walker's width before it has been laid out.
 const WALKER_GUESS = 60
@@ -117,15 +119,17 @@ function measureGardenTerrain(residents: HTMLDivElement | null): GardenTerrain |
   const line = box(track)
   if (line.width <= 0) return
   const fountain = scene.querySelector('.garden-fountain')
-  const pond = scene.querySelector('.garden-pond')
-  const water = pond && box(pond)
   const spring = fountain && box(fountain)
   return {
     edge: line.left,
     width: line.width,
     ground: line.top,
     fountain: spring ? { center: spring.left + spring.width / 2, width: spring.width } : undefined,
-    pond: water ? { left: water.left, right: water.right } : undefined,
+    // Each pond or lake says how much of its width is shallow bank on either side.
+    waters: Array.from(scene.querySelectorAll<SVGElement>('[data-garden-water]'), element => {
+      const water = box(element)
+      return { left: water.left, right: water.right, bank: water.width * Number(element.dataset.gardenWater) }
+    }),
     seats: Array.from(scene.querySelectorAll<SVGElement>('[data-garden-seat]'), element => {
       const bench = box(element)
       const inset = bench.width * Number(element.dataset.gardenSeatInset ?? 0)
@@ -166,6 +170,8 @@ function GardenSky() {
   )
 }
 
+const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H400V0Z'
+
 function GardenLandscape() {
   return (
     <div className="garden-landscape" aria-hidden="true">
@@ -196,19 +202,19 @@ function GardenLandscape() {
       </div>
       <div className="garden-gate" />
       <div className="garden-track" />
-      <svg className="garden-pond" viewBox="0 0 200 50" preserveAspectRatio="none">
+      <svg className="garden-pond" viewBox="0 0 200 50" preserveAspectRatio="none" data-garden-water="0.2">
         <path className="garden-pond-bank" d="M0 0Q6 50 100 50T200 0Z" />
         <path className="garden-pond-deep" d="M5 0Q12 44 100 45T195 0Z" />
         <path className="garden-pond-shine" d="M30 12h34m40 9h44M52 30h30" vectorEffect="non-scaling-stroke" />
         <path className="garden-lily" d="M38 1.5a9 2.4 0 1 0 18 0zM141 1.5a7 2 0 1 0 14 0z" />
       </svg>
-      {[0, 1].map(side => (
-        <svg key={side} className={`garden-reeds garden-reeds-${side ? 'right' : 'left'}`} viewBox="0 0 60 70" preserveAspectRatio="xMidYMax meet">
+      {(['pond-left', 'pond-right', 'lake'] as const).map(place => { const side = place === 'pond-right'; return (
+        <svg key={place} className={`garden-reeds garden-reeds-${place}`} viewBox="0 0 60 70" preserveAspectRatio="xMidYMax meet">
           <path className="garden-reed-stem" d={side ? 'M12 70Q14 40 10 18M24 70q1-30 6-44M38 70Q35 46 44 30M50 70q-2-20 6-34' : 'M10 70q2-22-4-36M22 70Q25 44 18 28M36 70q-1-30 4-48M48 70Q46 42 52 20'} />
           {(side ? [[10, 18], [30, 26]] : [[18, 28], [40, 22]]).map(([x, y]) =>
             <rect key={x} className="garden-reed-head" x={x - 3} y={y - 4} width="6" height="15" rx="3" />)}
         </svg>
-      ))}
+      )})}
       <svg className="garden-park-bench" viewBox="0 0 160 80" data-garden-seat="0.475" data-garden-seat-inset="0.03">
         <path className="garden-park-bench-wood" d="M22 42V4m116 38V4" strokeWidth="7" />
         <path className="garden-park-bench-wood" d="M12 6h136v9H12zM12 19h136v9H12zM4 42h152v10H4z" strokeWidth="2.5" />
@@ -221,6 +227,20 @@ function GardenLandscape() {
         <ellipse className="garden-fountain-water" cx="90" cy="60" rx="44" ry="7" />
         <path className="garden-fountain-stone" d="M48 82h84v8H48zM66 90h48l-8 22H74zM8 112h164v18H8z" />
         <path className="garden-fountain-ripple" d="M56 62q34 8 68 0m-87 55h106" />
+      </svg>
+      {/* The lake runs off the Garden's right edge, so its far end stays deep. */}
+      <svg className="garden-lake" viewBox="0 0 400 60" preserveAspectRatio="none" data-garden-water="0.1">
+        <defs>
+          <linearGradient id="garden-lake-depth" x1="0" y1="0" x2="0" y2="1">
+            <stop className="garden-lake-shallows" offset="0" />
+            <stop className="garden-lake-depths" offset="1" />
+          </linearGradient>
+        </defs>
+        <path className="garden-lake-bed" d="M0 0Q22 60 64 60H400V0Z" />
+        <path className="garden-lake-fill" d={GARDEN_LAKE_BASIN} />
+        <path className="garden-lake-stones" d="M118 55a8 3.5 0 0 1 16 0zM248 55a11 5 0 0 1 22 0zm24 0a5 2.5 0 0 1 10 0zM352 55a7 3 0 0 1 14 0z" />
+        <path className="garden-pond-shine" d="M80 9h46m70 15h60M290 7h54M150 33h40m130-3h44" vectorEffect="non-scaling-stroke" />
+        <path className="garden-lily" d="M96 1.5a8 2.4 0 1 0 16 0zM232 1.5a6 2 0 1 0 12 0zM338 1.5a8 2.4 0 1 0 16 0z" />
       </svg>
       <div className="garden-forest">
         {[[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78],
@@ -420,7 +440,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       const fed = stepGardenFeeding(previous.current, foodRef.current, at, dt, paused, reduced.matches, halfWidths, id => {
         const pet = roster.get(id)
         return pet !== undefined && getGardenCare(pet, at).hunger < 100
-      })
+      }, GARDEN_PACE)
       if (fed.eaters.length) onEat(fed.eaters, 'lastFedAt', at)
       if (fed.food.length !== foodRef.current.length) {
         foodRef.current = fed.food
@@ -431,9 +451,9 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       if (ground?.seats.length) {
         for (const pet of fed.pets) seats.set(pet.id, seatsFor(ground, walkerWidths.current.get(pet.id) ?? WALKER_GUESS))
       }
-      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches, Math.random, seats)
+      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches, Math.random, seats, GARDEN_PACE)
       if (pair && !pair.some(id => still.has(id))) {
-        const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches)
+        const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches, GARDEN_PACE)
         previous.current = court.pets
         if (court.met) courtship.current.onCourted()
       }
@@ -1038,6 +1058,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             width: `${GARDEN_WIDTH * 100}%`,
             transform: `translateX(${-camera.left * camera.zoom * 100 / GARDEN_WIDTH}%) scale(${camera.zoom})`,
             '--garden-zoom': camera.zoom,
+            '--garden-width': GARDEN_WIDTH,
           } as CSSProperties}>
           <GardenLandscape />
           <GardenAwards progress={progressData} />
@@ -1106,6 +1127,10 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
               <svg className="garden-pond-water" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M5 0Q12 44 100 45T195 0Z" />
                 <path className="garden-pond-surface" d="M5 0.5H195" vectorEffect="non-scaling-stroke" />
+              </svg>
+              <svg className="garden-lake-water" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
+                <path d={GARDEN_LAKE_BASIN} />
+                <path className="garden-pond-surface" d="M6 0.5H400" vectorEffect="non-scaling-stroke" />
               </svg>
             </div>
           )}

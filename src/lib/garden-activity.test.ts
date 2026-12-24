@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
+import { canGardenFly, COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
 
 const unpaused = new Set<string>()
 
@@ -100,4 +100,16 @@ test('fliers take off instead of hopping, cruise high, turn back at the edge, an
   assert.equal(turned.facing, -1)
   const [landing] = stepGardenActivity([turned], turned.duration, unpaused, false, () => 0)
   assert.equal(getGardenFlight(landing), 0)
+})
+
+test('birds, dragons, and griffins fly', () => {
+  assert.deepEqual(GARDEN_ANIMALS.filter(animal => canGardenFly(animal.id)).map(animal => animal.name).sort(), ['Bird', 'Dragon', 'Griffin'])
+})
+
+test('a slower pace covers less of a wider Garden with the same stride', () => {
+  const walker = { ...startGardenActivity('pet', 0, true), x: 0.5, action: 'walk' as const, elapsed: 0, duration: 10, facing: 1 as const }
+  const [wide] = stepGardenActivity([walker], 1, unpaused, false)
+  const [wider] = stepGardenActivity([walker], 1, unpaused, false, Math.random, undefined, 0.5)
+  assert.ok(Math.abs((wider.x - 0.5) * 2 - (wide.x - 0.5)) < 1e-9)
+  assert.ok(Math.abs(wider.stride - wide.stride) < 1e-9)
 })
