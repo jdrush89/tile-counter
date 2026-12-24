@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { Coins, Storefront, Trophy } from '@phosphor-icons/react'
+import { CaretDown, Coins, Storefront, Trophy } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { GARDEN_ANIMALS } from '@/lib/animals'
@@ -139,12 +139,16 @@ function ResidentPicker({ garden, id, select, renderAnimal }: Pick<GameProps, 'g
   return <label className="flex items-center gap-3 text-sm font-semibold">
     {selected && <span className="contest-avatar">{renderAnimal(selected.pet.animalId, 0, undefined, selected.pet.paletteId)}</span>}
     <span className="min-w-0 flex-1">Choose an animal
-      <select value={id} onChange={event => select(event.target.value)}
-        className="mt-1 block w-full rounded-md border bg-background p-2">
-        {residents.map(({ id, pet }) => <option key={id} value={id}>
-          {pet.name ?? 'Unnamed'} · {GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name}
-        </option>)}
-      </select>
+      <span className="relative mt-1 block">
+        <select value={id} onChange={event => select(event.target.value)}
+          className="block w-full appearance-none rounded-md border bg-background py-2 pl-3 pr-10">
+          {residents.map(({ id, pet }) => <option key={id} value={id}>
+            {pet.name ?? 'Unnamed'} · {GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name}
+          </option>)}
+        </select>
+        <CaretDown aria-hidden weight="bold"
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      </span>
     </span>
   </label>
 }
