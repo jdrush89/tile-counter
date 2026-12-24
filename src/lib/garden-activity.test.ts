@@ -102,8 +102,8 @@ test('fliers take off instead of hopping, cruise high, turn back at the edge, an
   assert.equal(getGardenFlight(landing), 0)
 })
 
-test('birds, dragons, and griffins fly', () => {
-  assert.deepEqual(GARDEN_ANIMALS.filter(animal => canGardenFly(animal.id)).map(animal => animal.name).sort(), ['Bird', 'Dragon', 'Griffin'])
+test('only winged species fly', () => {
+  assert.deepEqual(GARDEN_ANIMALS.filter(animal => canGardenFly(animal.id)).map(animal => animal.name).sort(), ['Bat', 'Bee', 'Bird', 'Butterfly', 'Dragon', 'Griffin', 'Owl', 'Phoenix'])
 })
 
 test('a slower pace covers less of a wider Garden with the same stride', () => {
