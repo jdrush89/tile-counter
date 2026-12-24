@@ -1,7 +1,7 @@
 import type { GardenActivity } from './garden-activity.ts'
 
 export const GARDEN_FOOD_LIFETIME = 8_000
-const FOOD_RUN_SPEED = 0.48
+const FOOD_RUN_SPEED = 0.26
 const EAT_DURATION = 0.85
 
 export type GardenFood = {

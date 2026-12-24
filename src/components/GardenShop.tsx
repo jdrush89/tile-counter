@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useId, useState, type CSSProperties, type RefObject } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { ArrowLeft, Check, Coins } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
@@ -53,7 +53,7 @@ function Art({ item, stock }: { item: Item; stock: number }) {
 }
 
 // A storefront on a screen of its own: pick something off the shelves to look at it on the counter and buy it.
-export function ShopView({ progress, recordEvent, now, renderAnimal, onDone, returnFocus }: {
+export const ShopView = memo(function ShopView({ progress, recordEvent, now, renderAnimal, onDone, returnFocus }: {
   progress: GardenProgress; recordEvent: GameAction; now: number; renderAnimal: RenderAnimal
   onDone: () => void; returnFocus: RefObject<HTMLElement | null>
 }) {
@@ -150,4 +150,4 @@ export function ShopView({ progress, recordEvent, now, renderAnimal, onDone, ret
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   </DialogPrimitive.Root>
-}
+})

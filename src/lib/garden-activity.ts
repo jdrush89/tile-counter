@@ -19,9 +19,9 @@ export type GardenActivity = {
   altitude?: number
 }
 
-const WALK_SPEED = 0.11
-const RUN_SPEED = 0.28
-const FLY_SPEED = 0.13
+const WALK_SPEED = 0.07
+const RUN_SPEED = 0.16
+const FLY_SPEED = 0.09
 // The share of a flight spent climbing, and again descending.
 const TAKEOFF = 0.22
 const CHAT_DISTANCE = 0.27
@@ -138,7 +138,7 @@ export function stepGardenActivity(
         const { position } = nearby[Math.floor(random() * nearby.length)]
         next[i] = {
           ...pet, action: 'walk', facing: position >= pet.x ? 1 : -1, elapsed: 0, partner: undefined, seeking: position,
-          duration: Math.min(15, Math.abs(position - pet.x) / (WALK_SPEED * pace) + 0.5),
+          duration: Math.min(22, Math.abs(position - pet.x) / (WALK_SPEED * pace) + 0.5),
         }
         continue
       }
