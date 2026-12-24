@@ -107,7 +107,8 @@
   .garden-header > .garden-prompts { margin-top: 0.5rem; }
   .garden-header > .garden-stats { justify-self: stretch; width: auto; }
 }
-@media (max-width: 23rem) {
+/* Below this the Shop and Compete labels would push the header wider than the screen. */
+@media (max-width: 26.5rem) {
   .garden-menu-label { display: none; }
   .garden-menu > button { padding-inline: 0.6rem; }
 }

@@ -39,16 +39,6 @@
 }
 .garden-trophies span { display: grid; justify-items: center; padding: 0.25rem; }
 .garden-trophies svg { width: 1.6rem; height: 1.6rem; }
-.shop-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-block: 0.65rem;
-  border-bottom: 1px solid var(--border);
-}
-.shop-row > svg { flex: none; width: 2.5rem; height: 2.5rem; }
-.shop-row p { font-size: 0.78rem; }
-.shop-row strong { text-wrap: balance; }
 .contest-avatar {
   display: block;
   width: 3rem;

@@ -64,7 +64,9 @@ The card also shows power, resilience, stamina, senses, intellect, charm, and th
 
 ### Shop and daily competitions
 
-The top-right corner of the Garden shows your coin balance with **Shop** and **Compete** buttons. Selecting the balance also opens the shop.
+The top-right corner of the Garden shows your coin balance with **Shop** and **Compete** buttons. On narrow phones the two buttons show only their icons. Selecting the balance also opens the shop.
+
+The shop fills the screen like a little store. Treats sit in glass jars on the top shelf, decorations on the middle shelf, and today's furniture on the bottom shelf, each with a price tag on the shelf edge. Select anything to see it on the counter at the bottom, where a raccoon shopkeeper stands, then buy it there. Decorations and furniture you already own are tagged **Sold**. Select **Garden** or press Escape to go back.
 
 In the shop you buy treats or permanent decorations without choosing an animal. Each treat type gets its own slot in the bottom action bar with a badge for how many you own. Select a treat slot, then click or tap an animal to give it the treat; you can still drag to scroll while one is selected. A treat adds five points to its listed stats for 30 real minutes, including during competitions, and the same treat cannot stack on one animal. The bench and rose arch appear in the meadow, and the tree house appears in the forest. Animals walk through the arch, and they climb onto the bench and up into the tree house to sit.
 
