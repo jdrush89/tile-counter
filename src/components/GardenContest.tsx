@@ -10,8 +10,9 @@ import {
 } from '@/lib/garden-game'
 import { getHistoryDateKey } from '@/lib/history'
 import type { RenderAnimal } from './Garden'
-import { finishNotes, Results } from './GardenCompetition'
+import { finishNotes } from './GardenCompetition'
 import { ContestScene } from './GardenContestScene'
+import { Podium } from './GardenPodium'
 import './GardenContest.css'
 
 const PITCH: Record<Sport, string> = {
@@ -66,33 +67,25 @@ export const ContestView = memo(function ContestView({ garden, progress, now, de
         <DialogPrimitive.Description className="sr-only">
           {result ? 'Today’s entry is complete.' : `Choose an animal to enter the ${sport.toLowerCase()} competition.`}
         </DialogPrimitive.Description>
-        <div className="contest-stage">
+        {result ? <div className="podium-host">
+          <Podium result={result} renderAnimal={renderAnimal} notes={notes} onDone={onDone}>
+            <p>Today’s entry is complete. Come back tomorrow for a different sport.</p>
+          </Podium>
+        </div> : <div className="contest-stage" data-sport={sport}>
           <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
             <filter id="contest-solid" colorInterpolationFilters="sRGB">
               <feComponentTransfer><feFuncA type="linear" slope="1.25" /></feComponentTransfer>
             </filter>
           </svg>
           <ContestScene sport={sport} />
-          {!result && <p className="contest-pitch">Watch four animals {PITCH[sport]}. Every place earns coins and XP.</p>}
-          {pet && !result && <div className="contest-hero" key={`${pet.animalId}-${pet.paletteId}`}>
+          <p className="contest-pitch">Watch four animals {PITCH[sport]}. Every place earns coins and XP.</p>
+          {pet && <div className="contest-hero" key={`${pet.animalId}-${pet.paletteId}`}>
             <i className="contest-shadow" />
             <div className="contest-hero-art" aria-label={name} role="img">
               <div className="contest-hero-solid">{renderAnimal(pet.animalId, 0, undefined, pet.paletteId)}</div>
             </div>
           </div>}
-          {result && <div className="competition-results">
-            <div className="competition-card">
-              <div className="competition-scroll">
-                <Results result={result} renderAnimal={renderAnimal} notes={notes}>
-                  <p className="text-muted-foreground">Today’s entry is complete. Come back tomorrow for a different sport.</p>
-                </Results>
-              </div>
-              <div className="competition-actions">
-                <Button autoFocus type="button" onClick={onDone}>Back to the garden</Button>
-              </div>
-            </div>
-          </div>}
-        </div>
+        </div>}
         {!result && <section className="contest-panel" aria-label="Your entry">
           {debug && <div role="group" aria-label="Sport" className="contest-sports">
             {SPORTS.map(option => <Button key={option} type="button" size="sm" variant={option === sport ? 'default' : 'secondary'}

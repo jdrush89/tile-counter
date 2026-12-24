@@ -1,0 +1,223 @@
+.podium-screen {
+  --sport: #35a862;
+  position: absolute;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  background: #0e0a24;
+  color: #fff;
+  animation: podium-in 400ms ease-out;
+}
+.podium-screen[data-sport="Swimming"] { --sport: #2fb8d9; }
+.podium-screen[data-sport="Climbing"] { --sport: #8fa6d6; }
+.podium-screen[data-sport="Fighting"] { --sport: #e0413f; }
+@keyframes podium-in {
+  from { opacity: 0; }
+}
+
+.podium-stage {
+  --pet: min(14rem, 27cqw, 29cqh);
+  --base: var(--feet);
+}
+.podium-stage[data-sport="Swimming"] { --base: 5cqh; }
+.podium-stage[data-sport="Racing"] { --block-light: #dba868; --block: #b9813f; --block-dark: #8c5c27; --cap: #efc58e; }
+.podium-stage[data-sport="Swimming"] { --block-light: #f6c3ad; --block: #dc9a85; --block-dark: #b26f5f; --cap: #fbd9c8; }
+.podium-stage[data-sport="Climbing"] { --block-light: #b3aca6; --block: #8f8780; --block-dark: #675f5a; --cap: #fff; }
+.podium-stage[data-sport="Fighting"] { --block-light: #5f75ea; --block: #3f52bf; --block-dark: #29357e; --cap: #e0413f; }
+
+.podium {
+  position: absolute;
+  inset: auto 0 var(--base);
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  margin: 0;
+  padding: 0 0.5rem;
+  list-style: none;
+}
+.podium > li {
+  --w: calc(var(--pet) * 1.12);
+  --grow: 1;
+  --rise: 18cqh;
+  --at: 0.5s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--w);
+  min-width: 0;
+}
+.podium > li[data-place="1"] { --w: calc(var(--pet) * 1.3); --grow: 1.2; --rise: 25cqh; --at: 1s; --medal: #f4b41a; order: 2; }
+.podium > li[data-place="2"] { --rise: 18.5cqh; --at: 0.5s; --medal: #d5dbe8; order: 1; }
+.podium > li[data-place="3"] { --rise: 14cqh; --at: 0s; --medal: #cd8a4f; order: 3; }
+
+.podium-tag {
+  max-width: 100%;
+  margin-bottom: 0.25rem;
+  padding: 0.15rem 0.55rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #0b0f2acc;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: podium-pop 300ms ease-out calc(var(--at) + 450ms) both;
+}
+.podium-tag em { color: #ffe08a; font-style: normal; }
+.podium > li[data-you] .podium-tag { background: #f4b41a; color: #1b1330; }
+.podium > li[data-you] .podium-tag em { color: inherit; }
+@keyframes podium-pop {
+  from { opacity: 0; scale: 0.8; }
+}
+
+.podium-art {
+  position: relative;
+  z-index: 1;
+  width: calc(var(--pet) * var(--grow));
+  aspect-ratio: 5 / 4;
+  margin-bottom: -0.3rem;
+  filter: drop-shadow(0 0.2rem 0.3rem #00000073);
+  animation: podium-drop 450ms ease-out calc(var(--at) + 450ms) both;
+}
+.podium-solid { width: 100%; height: 100%; filter: url(#podium-solid); }
+.podium-solid .animal-sprite { width: 100%; height: 100%; }
+.podium > li[data-place="3"] .podium-solid { scale: -1 1; }
+.podium > li[data-place="1"] .podium-solid { animation: podium-cheer 700ms ease-in-out 1.9s infinite alternate; }
+@keyframes podium-drop {
+  from { opacity: 0; translate: 0 -1.5rem; }
+}
+@keyframes podium-cheer {
+  to { translate: 0 -0.45rem; }
+}
+
+.podium-block {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  height: var(--rise);
+  padding-top: 0.9rem;
+  overflow: hidden;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background: linear-gradient(90deg, var(--block-light), var(--block) 35%, var(--block-dark));
+  box-shadow: inset 0 -0.8rem 1rem #00000040;
+  transform-origin: 50% 100%;
+  animation: podium-rise 500ms ease-out var(--at) both;
+}
+.podium-block::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.65rem;
+  background: var(--cap);
+  box-shadow: 0 0.15rem 0.2rem #0000004d;
+}
+.podium-stage[data-sport="Racing"] .podium-block {
+  background: repeating-linear-gradient(0deg, transparent 0 1.6rem, #0000001f 1.6rem calc(1.6rem + 2px)),
+    linear-gradient(90deg, var(--block-light), var(--block) 35%, var(--block-dark));
+}
+.podium-stage[data-sport="Swimming"] .podium-block {
+  background: radial-gradient(circle, #ffffff40 0 2px, transparent 3px) 0 0 / 1.4rem 1.4rem,
+    linear-gradient(90deg, var(--block-light), var(--block) 35%, var(--block-dark));
+}
+.podium-stage[data-sport="Climbing"] .podium-block::before { height: 0.9rem; border-radius: 0 0 0.9rem 0.9rem / 0 0 0.6rem 0.6rem; }
+.podium-stage[data-sport="Fighting"] .podium-block { border-inline: 0.18rem solid #dfe5ff; }
+@keyframes podium-rise {
+  from { scale: 1 0; }
+}
+.podium-medal {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0.15rem solid #ffffffb3;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff99, transparent 45%), var(--medal);
+  box-shadow: 0 0.15rem 0.3rem #0000005c;
+  color: #2a1a05;
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.podium > li[data-place="1"] .podium-medal { width: 2.7rem; height: 2.7rem; font-size: 1.45rem; }
+.podium-note {
+  max-width: 100%;
+  padding: 0 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 1px 2px #0008;
+  text-wrap: balance;
+}
+/* Short screens keep the notes for screen readers only. */
+@container (max-height: 27rem) {
+  .podium-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .podium-stage .contest-pitch { display: none; }
+}
+
+.podium-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.podium-stage[data-sport="Swimming"] .podium-confetti { display: none; }
+.podium-confetti i {
+  position: absolute;
+  top: -1rem;
+  left: var(--x);
+  width: 0.5rem;
+  height: 0.8rem;
+  border-radius: 0.1rem;
+  background: var(--color);
+  animation: podium-fall var(--duration) linear var(--delay) 3 both;
+}
+@keyframes podium-fall {
+  to { translate: 1.2rem 110cqh; rotate: 540deg; }
+}
+
+.podium-panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem max(0.75rem, calc((100% - 40rem) / 2)) calc(0.7rem + env(safe-area-inset-bottom));
+  border-top: 0.2rem solid var(--sport);
+  background: #0e0a24;
+}
+.podium-panel > p { margin: 0; color: #c9c3ee; font-size: 0.8rem; text-align: center; }
+.podium-summary {
+  display: grid;
+  justify-items: center;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.7rem;
+  background: #ffffff14;
+  text-align: center;
+}
+.podium-summary strong { font-size: 1.15rem; }
+.podium-summary[data-first] strong { color: #ffe08a; }
+.podium-summary span { color: #c9c3ee; font-size: 0.85rem; }
+.podium-panel > .podium-fourth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.podium-fourth b { color: #fff; }
+.podium-fourth em { font-size: 0.75rem; font-style: normal; }
+.podium-fourth-name { min-width: 0; overflow-wrap: anywhere; }
+.podium-avatar { flex: none; width: 2.4rem; height: 1.9rem; filter: drop-shadow(0 1px 1px #00000066); }
+.podium-avatar .animal-sprite { width: 100%; height: 100%; }
+.podium-xp { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.podium-xp li { padding: 0.25rem 0.65rem; border-radius: 999px; background: #ffffff14; font-size: 0.78rem; }
+.podium-xp strong { color: #ffe08a; }
+.podium-panel > button { height: 2.75rem; font-size: 1rem; font-weight: 800; }
+
+/* On a phone held sideways the results move to the side so the podium keeps its height. */
+@media (max-height: 34rem) and (min-width: 40rem) {
+  .podium-screen { grid-template-columns: minmax(0, 1fr) min(21rem, 46%); grid-template-rows: minmax(0, 1fr); }
+  .podium-stage { grid-row: 1; grid-column: 1; }
+  .podium-panel { grid-row: 1; grid-column: 2; align-content: center; padding-inline: 0.75rem; overflow-y: auto; border-top: 0; border-left: 0.2rem solid var(--sport); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podium-screen, .podium-tag, .podium-art, .podium-solid, .podium-block { animation: none !important; }
+  .podium-confetti { display: none; }
+}
