@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { GARDEN_ANIMALS } from './animals.ts'
 import { dailyRandom } from './daily-random.ts'
 import { breedGardenPair, GARDEN_DAY_MS, getGardenGender, getGardenPetStats, getGardenResidents, type GardenBrood, type PetGarden } from './garden.ts'
+import { HOLIDAY_STOCK, type HolidayItem } from './garden-holiday.ts'
 import { GARDEN_STAT_KEYS, type GardenStats } from './garden-stats.ts'
 import { getHistoryDateKey } from './history.ts'
 
@@ -30,7 +31,7 @@ export const DAILY_FURNITURE = 3
 export type Treat = typeof TREATS[number]
 export type Decoration = typeof DECORATIONS[number]
 export type Furniture = typeof FURNITURE[number]
-export type Scenery = Decoration | Furniture
+export type Scenery = Decoration | Furniture | HolidayItem
 export const SHOP = {
   apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] as Stat[] },
   berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] as Stat[] },
@@ -54,6 +55,24 @@ export const SHOP = {
   firepit: { name: 'Fire pit', cost: 55 },
   picnic: { name: 'Picnic table', cost: 65 },
   lounger: { name: 'Sun lounger', cost: 60 },
+  // Holiday stock, sold only while its season lasts.
+  reindeer: { name: 'Inflatable reindeer', cost: 80 },
+  candycane: { name: 'Giant candy cane', cost: 45 },
+  snowman: { name: 'Snowman', cost: 60 },
+  cauldron: { name: 'Witch’s cauldron', cost: 65 },
+  ghost: { name: 'Inflatable ghost', cost: 55 },
+  teddy: { name: 'Giant teddy bear', cost: 90 },
+  heartballoons: { name: 'Heart balloons', cost: 40 },
+  potofgold: { name: 'Pot of gold', cost: 75 },
+  clover: { name: 'Giant clover', cost: 35 },
+  basket: { name: 'Easter basket', cost: 70 },
+  eggtree: { name: 'Egg tree', cost: 50 },
+  flagpole: { name: 'Flagpole', cost: 55 },
+  grill: { name: 'Barbecue grill', cost: 65 },
+  turkey: { name: 'Giant turkey', cost: 70 },
+  cornucopia: { name: 'Cornucopia', cost: 60 },
+  bigclock: { name: 'Giant clock', cost: 75 },
+  partyballoons: { name: 'Party balloons', cost: 40 },
 } as const
 export const TREAT_BONUS = 5
 export const TREAT_MS = 30 * 60_000
@@ -73,7 +92,7 @@ const competition = z.object({
 })
 export const gameEventSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('count'), at, date, coins: z.number().int().min(0).max(100) }),
-  z.object({ kind: z.literal('buy'), at, id: z.string(), item: z.enum([...TREATS, ...DECORATIONS, ...FURNITURE]) }),
+  z.object({ kind: z.literal('buy'), at, id: z.string(), item: z.enum([...TREATS, ...DECORATIONS, ...FURNITURE, ...HOLIDAY_STOCK]) }),
   z.object({ kind: z.literal('use'), at, id: z.string(), item: z.enum(TREATS), pet: z.string() }),
   z.object({ kind: z.literal('mate'), at, id: z.string(), pets: z.tuple([z.string(), z.string()]) }),
   competition,

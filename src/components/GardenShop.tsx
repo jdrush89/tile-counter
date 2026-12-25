@@ -7,10 +7,12 @@ import {
   DECORATIONS, FURNITURE, furnitureForDate, isTreat, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS,
   type Decoration, type Furniture, type GameAction, type GardenProgress, type Treat,
 } from '@/lib/garden-game'
+import { HOLIDAY_ITEMS, HOLIDAY_NAMES, holidayOfItem, type Holiday, type HolidayItem } from '@/lib/garden-holiday'
 import { getHistoryDateKey } from '@/lib/history'
 import type { RenderAnimal } from './Garden'
 import { FurnitureArt, furnitureSize, FURNITURE_NOTES } from './GardenFurniture'
 import { Ornament, TreatIcon } from './GardenGames'
+import { HolidayArt, holidayNote, holidayShelfWidth } from './GardenHolidayArt'
 import './GardenShop.css'
 
 type Item = keyof typeof SHOP
@@ -29,12 +31,14 @@ const ART_WIDTHS: Record<Decoration, string> = { bench: '7rem', arch: '5rem', tr
 
 const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 const isDecoration = (item: Item): item is Decoration => (DECORATIONS as readonly Item[]).includes(item)
+const isHoliday = (item: Item): item is HolidayItem => holidayOfItem(item) !== undefined
 
 function describe(item: Item) {
   if (item === 'love') return 'Falls in love. A male and a female in love will mate and lay an egg.'
   if (isTreat(item)) {
     return `+${TREAT_BONUS} ${list(SHOP[item].stats.map(stat => STAT_LABELS[stat]))} for ${TREAT_MS / 60_000} minutes.`
   }
+  if (isHoliday(item)) return holidayNote(item, holidayOfItem(item)!)
   return isDecoration(item) ? DECORATION_NOTES[item] : FURNITURE_NOTES[item as Furniture]
 }
 
@@ -46,6 +50,9 @@ function Art({ item, stock }: { item: Item; stock: number }) {
   if (isDecoration(item)) return <span className="shop-art" style={{ '--w': ART_WIDTHS[item] } as CSSProperties}>
     <Ornament item={item} />
   </span>
+  if (isHoliday(item)) return <span className="shop-art" style={{ '--w': `${holidayShelfWidth(item)}rem` } as CSSProperties}>
+    <HolidayArt item={item} />
+  </span>
   const piece = item as Furniture
   return <span className="shop-art" style={{ '--w': `${furnitureSize(piece) * 0.66}rem` } as CSSProperties}>
     <FurnitureArt item={piece} />
@@ -53,8 +60,8 @@ function Art({ item, stock }: { item: Item; stock: number }) {
 }
 
 // A storefront on a screen of its own: pick something off the shelves to look at it on the counter and buy it.
-export const ShopView = memo(function ShopView({ progress, recordEvent, now, renderAnimal, onDone, returnFocus }: {
-  progress: GardenProgress; recordEvent: GameAction; now: number; renderAnimal: RenderAnimal
+export const ShopView = memo(function ShopView({ progress, recordEvent, now, holiday, renderAnimal, onDone, returnFocus }: {
+  progress: GardenProgress; recordEvent: GameAction; now: number; holiday?: Holiday; renderAnimal: RenderAnimal
   onDone: () => void; returnFocus: RefObject<HTMLElement | null>
 }) {
   const [picked, pick] = useState<Item>()
@@ -62,7 +69,8 @@ export const ShopView = memo(function ShopView({ progress, recordEvent, now, ren
   const ids = useId()
   const { coins } = progress
   const collected = FURNITURE.filter(item => progress.decorations.has(item)).length
-  const shelves = [
+  const shelves: { title: string; note: string; items: readonly Item[] }[] = [
+    ...holiday ? [{ title: `${HOLIDAY_NAMES[holiday]} specials`, note: 'Only out in season, then packed away until next year', items: HOLIDAY_ITEMS[holiday] }] : [],
     { title: 'Treats', note: 'Hand them out from the Garden’s action bar', items: TREATS },
     { title: 'Decorations', note: 'Delivered straight to your Garden', items: DECORATIONS },
     { title: 'Today’s furniture', note: `New stock tomorrow · ${collected} of ${FURNITURE.length} collected`,
