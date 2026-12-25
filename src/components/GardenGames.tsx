@@ -1,7 +1,7 @@
-import type { Ref } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import { Coins, Storefront, Trophy } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
-import { DECORATIONS, FURNITURE, SHOP, TIERS, type Decoration, type GardenProgress, type Treat } from '@/lib/garden-game'
+import { DECORATIONS, FURNITURE, SHOP, TIERS, type Competition, type Decoration, type GardenProgress, type Treat } from '@/lib/garden-game'
 import { HOLIDAY_ITEMS, type Holiday } from '@/lib/garden-holiday'
 import { FurnitureArt, furnitureStyle } from './GardenFurniture'
 import { HolidayArt, holidayStyle } from './GardenHolidayArt'
@@ -86,12 +86,46 @@ export function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
   )
 }
 
-const metals = ['#df9255', '#dce6ec', '#ffd447', '#a9f1db', '#8fe1ff']
+const METALS = [['#df9255', '#8a4f22'], ['#dce6ec', '#7c8a96'], ['#ffd447', '#b8860b'], ['#a9f1db', '#3f8f7a'], ['#8fe1ff', '#2b84ad']] as const
+const CUP = 16
+const STACK = 14.5
+
+// Every win adds a trophy to a pyramid on the far bank of the pond. The bottom row is as wide as the pile needs,
+// each row above holds one fewer, and the best trophies end up on top.
+function TrophyPyramid({ trophies }: { trophies: readonly Competition[] }) {
+  const tiers = trophies.map(({ tier }) => tier).sort((a, b) => a - b)
+  let base = 1
+  while (base * (base + 1) / 2 < tiers.length) base++
+  const rows: number[][] = []
+  for (let size = base, next = 0; next < tiers.length; next += size--) rows.push(tiers.slice(next, next + size))
+  const floor = (rows.length - 1) * STACK + 16.5
+  const counts = TIERS.flatMap((tier, index) => {
+    const count = tiers.filter(t => t === index).length
+    return count ? [`${count} ${tier}`] : []
+  })
+  return <div className="garden-ornament garden-trophies" style={{ '--base': base } as CSSProperties}>
+    <svg viewBox={`-3 0 ${base * CUP + 6} ${floor + 5}`} role="img" aria-label={`Garden trophies: ${counts.join(', ')}`}
+      strokeLinejoin="round" strokeLinecap="round">
+      {rows.map((row, level) => row.map((tier, index) => {
+        const [fill, edge] = METALS[tier]
+        const x = (base - row.length) * CUP / 2 + index * CUP
+        return <g key={`${level}-${index}`} transform={`translate(${x} ${(rows.length - 1 - level) * STACK})`} fill={fill} stroke={edge} strokeWidth="1">
+          <path d="M2.5 3.5H.8v1.6a3 3 0 0 0 2.6 3M13.5 3.5h1.7v1.6a3 3 0 0 1-2.6 3" fill="none" strokeWidth="1.3" />
+          <path d="M2.5 2h11v4a5.5 5.5 0 0 1-11 0Z" />
+          <path d="M7 11.3h2V14H7zM4.5 14h7v2.5h-7z" />
+          <path d="M5 3.8v3" stroke="#fff" strokeOpacity=".7" fill="none" />
+        </g>
+      }))}
+      <rect x="-3" y={floor} width={base * CUP + 6} height="5" rx="1.5" fill="#a5a9ae" stroke="#69717c" strokeWidth="1" />
+    </svg>
+  </div>
+}
 
 // Holiday pieces are bought once, then packed away until their season comes round again.
 // They stand behind the furniture, so they never cover a piece the player bought for good.
 export function GardenAwards({ progress, holiday }: { progress: GardenProgress; holiday?: Holiday }) {
   return <>
+    {progress.trophies.length > 0 && <TrophyPyramid trophies={progress.trophies} />}
     {holiday && HOLIDAY_ITEMS[holiday].map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-holiday-item garden-holiday-item-${item}`} style={holidayStyle(item)}>
         <HolidayArt item={item} seat />
@@ -102,14 +136,6 @@ export function GardenAwards({ progress, holiday }: { progress: GardenProgress; 
       <div key={item} className={`garden-ornament garden-furniture garden-furniture-${item}`} style={furnitureStyle(item)}>
         <FurnitureArt item={item} seat />
       </div>)}
-    {progress.trophies.length > 0 && <div className="garden-ornament garden-trophies" aria-label="Garden trophies">
-      {TIERS.map((tier, i) => {
-        const count = progress.trophies.filter(result => result.tier === i).length
-        return count > 0 && <span key={tier} aria-label={`${count} ${tier} trophies`}>
-          <Trophy weight="fill" color={metals[i]} />{count}
-        </span>
-      })}
-    </div>}
   </>
 }
 

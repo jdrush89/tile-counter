@@ -3,23 +3,22 @@ import type { Holiday } from '@/lib/garden-holiday'
 import { Glow } from './GardenFurniture'
 import './GardenHoliday.css'
 
-
-const vars = (style: Record<string, string | number>) => style as CSSProperties
-const dp = (value: number) => Math.round(value * 100) / 100
-// Steady pseudo-random numbers, so a holiday looks the same every time it is drawn.
-const rnd = (index: number, salt: number) => {
+export const vars = (style: Record<string, string | number>) => style as CSSProperties
+export const dp = (value: number) => Math.round(value * 100) / 100
+// Steady pseudo-random numbers, so the sky looks the same every time it is drawn.
+export const rnd = (index: number, salt: number) => {
   const x = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453
   return x - Math.floor(x)
 }
-const between = (index: number, salt: number, [low, high]: readonly [number, number]) => low + rnd(index, salt) * (high - low)
+export const between = (index: number, salt: number, [low, high]: readonly [number, number]) => low + rnd(index, salt) * (high - low)
 
 type Shape = 'dot' | 'rect' | 'petal' | 'heart' | 'shamrock' | 'leaf' | 'bat'
-type Weather = {
-  motion: 'fall' | 'rise' | 'fly'; shape: Shape; count: number; colors: readonly string[]
+export type Drift = {
+  motion: 'fall' | 'rise' | 'fly' | 'blow'; shape: Shape; count: number; colors: readonly string[]
   size: readonly [number, number]; seconds: readonly [number, number]
 }
 
-const WEATHER: Partial<Record<Holiday, Weather>> = {
+const DRIFTS: Partial<Record<Holiday, Drift>> = {
   christmas: { motion: 'fall', shape: 'dot', count: 80, colors: ['#ffffff'], size: [0.25, 0.7], seconds: [9, 17] },
   newyear: { motion: 'fall', shape: 'rect', count: 36, colors: ['#ffd447', '#e8eef5', '#ff7aa8', '#4aa8ff', '#ff4b4b'], size: [0.45, 0.8], seconds: [6, 11] },
   valentine: { motion: 'rise', shape: 'heart', count: 20, colors: ['#ff4f7e', '#ff9bb8', '#e8353a', '#ffc2d4'], size: [0.9, 1.8], seconds: [9, 16] },
@@ -52,15 +51,18 @@ function Particle({ shape }: { shape: Shape }) {
 
 // Falling snow, rising hearts, flying bats and the like, drawn over the whole scene.
 export const HolidayWeather = memo(function HolidayWeather({ holiday }: { holiday: Holiday }) {
-  const weather = WEATHER[holiday]
-  if (!weather) return null
-  const { motion, shape, count, colors, size, seconds } = weather
+  const drift = DRIFTS[holiday]
+  return drift ? <Drifting drift={drift} /> : null
+})
+
+export const Drifting = memo(function Drifting({ drift }: { drift: Drift }) {
+  const { motion, shape, count, colors, size, seconds } = drift
   return <div className="garden-weather" data-motion={motion} data-shape={shape} aria-hidden="true">
     {Array.from({ length: count }, (_, index) => {
       const duration = between(index, 3, seconds)
       return <i key={index} style={vars({
         '--x': `${dp(between(index, 1, [0, 100]))}%`,
-        '--y': `${dp(between(index, 2, motion === 'fly' ? [6, 42] : [0, 90]))}%`,
+        '--y': `${dp(between(index, 2, motion === 'fly' ? [6, 42] : motion === 'blow' ? [12, 88] : [0, 90]))}%`,
         '--size': `${dp(between(index, 4, size))}rem`,
         '--duration': `${dp(duration)}s`,
         '--delay': `${dp(-rnd(index, 5) * duration)}s`,
@@ -92,23 +94,12 @@ export const HolidaySky = memo(function HolidaySky({ holiday }: { holiday: Holid
 
 const RAINBOW = ['#ff4b4b', '#ff9a2e', '#ffd447', '#4cc16a', '#4aa8ff', '#5b62e8', '#a45be8']
 
-// Behind the hills: a rainbow for St. Patrick's Day, and the gradients that dust the trees with snow.
+// Behind the hills: a rainbow for St. Patrick's Day.
 export const HolidayBackdrop = memo(function HolidayBackdrop({ holiday }: { holiday: Holiday }) {
   if (holiday === 'stpatrick') return (
     <svg className="garden-rainbow" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
       {RAINBOW.map((color, index) =>
         <path key={color} d={`M${14 + index * 9} 160A${186 - index * 9} ${140 - index * 9} 0 0 1 ${386 - index * 9} 160`} stroke={color} strokeWidth="9.5" fill="none" />)}
-    </svg>
-  )
-  if (holiday === 'christmas') return (
-    <svg width="0" height="0" className="garden-snow-defs" aria-hidden="true" focusable="false">
-      {[['garden-snow-tree', '#0000'], ['garden-snow-tree-far', '#0000']].map(([id]) => (
-        <linearGradient key={id} id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" /><stop offset=".2" stopColor="#f2f8fb" />
-          <stop offset=".34" className={id === 'garden-snow-tree' ? 'garden-snow-near' : 'garden-snow-far'} />
-          <stop offset="1" className={id === 'garden-snow-tree' ? 'garden-snow-near' : 'garden-snow-far'} />
-        </linearGradient>
-      ))}
     </svg>
   )
   return null

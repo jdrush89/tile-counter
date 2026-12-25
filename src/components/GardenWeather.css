@@ -1,0 +1,192 @@
+/* Overcast skies. Rules here carry an extra [data-time] so they win over the time-of-day colors in Garden.css. */
+.garden-scene[data-weather="rainy"][data-time]:not([data-time="night"]) { background-color: oklch(0.74 0.025 245); }
+.garden-scene[data-weather="stormy"][data-time]:not([data-time="night"]) { background-color: oklch(0.52 0.03 262); }
+.garden-scene[data-weather="stormy"][data-time="night"] { background-color: oklch(0.19 0.03 262); }
+.garden-scene[data-weather="snowy"][data-time]:not([data-time="night"]) { background-color: oklch(0.87 0.015 240); }
+.garden-scene[data-time]:is([data-weather="rainy"], [data-weather="stormy"], [data-weather="snowy"]) :is(.garden-sun, .garden-moon, .garden-stars) { opacity: 0; }
+.garden-scene[data-time]:is([data-weather="rainy"], [data-weather="stormy"], [data-weather="snowy"]) .garden-cloud { fill: #b9c2cc; opacity: 0.9; }
+.garden-scene[data-time="night"]:is([data-weather="rainy"], [data-weather="stormy"], [data-weather="snowy"]) .garden-cloud { fill: #3d4553; }
+
+.garden-overcast {
+  position: absolute;
+  top: 0;
+  left: -3%;
+  width: 106%;
+  height: min(34cqh, 16rem);
+  pointer-events: none;
+  animation: garden-overcast 18s ease-in-out infinite alternate;
+}
+.garden-overcast-back { fill: #c6cdd5; }
+.garden-overcast-front { fill: #a9b2bd; }
+.garden-scene[data-weather="stormy"] .garden-overcast-back { fill: #7d8693; }
+.garden-scene[data-weather="stormy"] .garden-overcast-front { fill: #5d6572; }
+.garden-scene[data-weather="snowy"] .garden-overcast-back { fill: #e1e5ea; }
+.garden-scene[data-weather="snowy"] .garden-overcast-front { fill: #cdd3da; }
+.garden-scene[data-time="night"] .garden-overcast { filter: brightness(0.38); }
+@keyframes garden-overcast {
+  from { translate: -1.5% 0; }
+  to { translate: 1.5% 0; }
+}
+
+/* Rain falls at a slant, harder in a storm, and rings spread where it lands. */
+.garden-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.garden-rain::before { position: absolute; inset: 0; background: #18202e; opacity: 0.08; content: ''; }
+.garden-rain[data-weather="stormy"]::before { opacity: 0.2; }
+.garden-rain i {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: 1.5px;
+  height: var(--len);
+  border-radius: 1px;
+  background: linear-gradient(#dfeaf600, #e3eefadd);
+  transform-origin: 50% 0;
+  animation: garden-rain var(--duration) linear var(--delay) infinite;
+}
+.garden-rain[data-weather="stormy"] i { width: 2px; }
+@keyframes garden-rain {
+  from { transform: translate(0, -2rem) rotate(var(--tilt)); }
+  to { transform: translate(calc(var(--lean) * -100cqh), calc(100cqh + 1rem)) rotate(var(--tilt)); }
+}
+.garden-rain s {
+  position: absolute;
+  left: var(--x);
+  bottom: calc(var(--garden-ground-height) * var(--depth));
+  width: 1.4rem;
+  height: 0.4rem;
+  border: 1.5px solid #e6effacc;
+  border-radius: 50%;
+  translate: -50% 50%;
+  opacity: 0;
+  animation: garden-ripple 1.4s ease-out var(--delay) infinite;
+}
+@keyframes garden-ripple {
+  0% { opacity: 0.9; scale: 0.2; }
+  100% { opacity: 0; scale: 1.5; }
+}
+
+/* Lightning lights up the whole scene for a moment every few seconds. */
+.garden-flash {
+  position: absolute;
+  inset: 0;
+  background: #f4f7ff;
+  opacity: 0;
+  animation: garden-flash 8s linear infinite;
+}
+.garden-bolt {
+  position: absolute;
+  top: 6%;
+  left: 31%;
+  height: min(42cqh, 22rem);
+  fill: #fdfbe6;
+  filter: drop-shadow(0 0 6px #e0e6ff) drop-shadow(0 0 14px #b8c4ff);
+  opacity: 0;
+  pointer-events: none;
+  animation: garden-bolt 8s linear infinite;
+}
+@keyframes garden-flash {
+  0%, 60%, 64.5%, 100% { opacity: 0; }
+  60.6% { opacity: 0.5; }
+  61.6% { opacity: 0.05; }
+  62.4% { opacity: 0.35; }
+}
+@keyframes garden-bolt {
+  0%, 60%, 64.5%, 100% { opacity: 0; }
+  60.4%, 63.6% { opacity: 1; }
+}
+
+/* Wind: streaks blow across, leaves tumble past, trees bend and clouds race. */
+.garden-gusts {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.garden-gusts i {
+  position: absolute;
+  top: var(--y);
+  left: 0;
+  width: var(--len);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff0, #ffffffb3 40%, #fff0);
+  opacity: 0;
+  animation: garden-gust-streak var(--duration) ease-in var(--delay) infinite;
+}
+@keyframes garden-gust-streak {
+  0% { transform: translateX(-12cqw); opacity: 0; }
+  20%, 70% { opacity: 0.8; }
+  100% { transform: translateX(112cqw); opacity: 0; }
+}
+.garden-scene[data-weather="windy"] .garden-tree {
+  transform-origin: 50% 100%;
+  animation: garden-tree-bend 2.6s ease-in-out infinite alternate;
+}
+.garden-scene[data-weather="windy"] .garden-tree:nth-child(3n) { animation-delay: -0.9s; }
+.garden-scene[data-weather="windy"] .garden-tree:nth-child(3n + 1) { animation-delay: -1.7s; }
+@keyframes garden-tree-bend {
+  from { transform: skewX(0deg); }
+  to { transform: skewX(5deg); }
+}
+.garden-scene[data-weather="windy"] .garden-cloud { animation: garden-cloud-race 7s ease-in-out infinite alternate; }
+@keyframes garden-cloud-race {
+  from { transform: translateX(-40px); }
+  to { transform: translateX(60px); }
+}
+
+/* Sunny days: the sun glows and its rays turn slowly. */
+.garden-sun-rays {
+  fill: none;
+  stroke: oklch(0.94 0.12 90);
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity 1.5s ease;
+}
+.garden-scene[data-weather="sunny"][data-time="day"] .garden-sun-rays { opacity: 1; animation: garden-sun-rays 40s linear infinite; }
+.garden-scene[data-weather="sunny"][data-time="day"] .garden-sun { filter: drop-shadow(0 0 10px #fff3a0); }
+@keyframes garden-sun-rays {
+  to { rotate: 1turn; }
+}
+
+/* Snow, from the day's weather or for Christmas: white ground, frosted hedge, white-capped trees. */
+.garden-snow-defs { position: absolute; }
+.garden-snow-near { stop-color: oklch(0.43 0.1 154); }
+.garden-snow-far { stop-color: oklch(0.6 0.075 162); }
+.garden-scene[data-snow="true"] { --snow: #fff; }
+.garden-scene[data-snow="true"][data-time="night"] { --snow: #bccbe3; }
+.garden-scene[data-snow="true"][data-time] .garden-ground {
+  border-top-color: #b8cfe2;
+  background: linear-gradient(var(--snow), color-mix(in oklab, var(--snow) 86%, #9fbdd8) 45%, color-mix(in oklab, var(--snow) 70%, #7e9cc0));
+}
+.garden-scene[data-snow="true"][data-time] .garden-hedge { fill: oklch(0.87 0.04 175); }
+.garden-scene[data-snow="true"][data-time="night"] .garden-hedge { fill: oklch(0.55 0.05 200); }
+.garden-scene[data-snow="true"][data-time] .garden-grass { stroke: oklch(0.84 0.03 230); }
+.garden-scene[data-snow="true"][data-time="night"] .garden-grass { stroke: oklch(0.6 0.04 250); }
+.garden-scene[data-snow="true"] :is(.garden-stems, .garden-flowers) { visibility: hidden; }
+.garden-scene[data-snow="true"][data-time] .garden-tree { fill: url(#garden-snow-tree); }
+.garden-scene[data-snow="true"][data-time] .garden-tree-distant { fill: url(#garden-snow-tree-far); }
+
+.garden-debug-pickers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  margin-top: 0.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garden-rain i { animation: none; top: var(--y); transform: rotate(var(--tilt)); }
+  .garden-rain s, .garden-gusts i { animation: none; opacity: 0.5; }
+  .garden-gusts i { left: 40%; }
+  .garden-flash, .garden-bolt { animation: none; }
+  .garden-overcast, .garden-sun-rays,
+  .garden-scene[data-weather="windy"] :is(.garden-tree, .garden-cloud) { animation: none !important; }
+}

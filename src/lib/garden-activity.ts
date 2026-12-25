@@ -1,4 +1,4 @@
-type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'fly' | 'talk' | 'eat' | 'sleep'
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'fly' | 'talk' | 'eat' | 'sleep' | 'ride'
 
 export type GardenActivity = {
   id: string
@@ -17,6 +17,10 @@ export type GardenActivity = {
   // Fliers take off instead of running or hopping, cruising at a share of the sky's height.
   flies?: boolean
   altitude?: number
+  // Stacking: the animal this one is walking over to climb, the one it stands on, and the one standing on it.
+  mount?: string
+  carrier?: string
+  carrying?: string
 }
 
 const WALK_SPEED = 0.07
@@ -28,12 +32,18 @@ const CHAT_DISTANCE = 0.27
 const CHAT_DURATION = 2.2
 export const COURTING_GAP = 0.025
 const DURATIONS = {
-  walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85], fly: [4, 7],
+  walk: [2, 4], look: [1.4, 2.6], sit: [2.4, 4.2], run: [0.85, 1.5], jump: [0.65, 0.85], fly: [4, 7], ride: [7, 12],
 } as const
 const ACTIONS = ['walk', 'walk', 'walk', 'look', 'look', 'sit', 'sit', 'run', 'jump'] as const
 const SEEK_CHANCE = 0.14
 const SEAT_SIT_CHANCE = 0.55
 const SEAT_SIT = [4.5, 8] as const
+const STACK_CHANCE = 0.08
+const STACK_REACH = 0.2
+// Bottom, middle and top.
+const STACK_HEIGHT = 3
+// Carrying slows an animal down a little.
+const LADEN = 0.75
 
 type Seat = { position: number; reach: number }
 // Sprite IDs of animals that fly around the Garden.
@@ -81,8 +91,61 @@ export function isGardenSpeaking(pet: GardenActivity) {
   return pet.action === 'talk' && (pet.replies ? pet.elapsed >= 1.15 && pet.elapsed < 2.05 : pet.elapsed >= 0.15 && pet.elapsed < 1.05)
 }
 
+function isStacked(pet: GardenActivity) {
+  return pet.mount !== undefined || pet.carrier !== undefined || pet.carrying !== undefined
+}
+
 function isSocial(pet: GardenActivity) {
-  return pet.chatCooldown === 0 && (pet.action === 'walk' || pet.action === 'look' || pet.action === 'sit')
+  return pet.chatCooldown === 0 && !isStacked(pet) && (pet.action === 'walk' || pet.action === 'look' || pet.action === 'sit')
+}
+
+function hopOff(pet: GardenActivity, random: () => number): GardenActivity {
+  return { ...pet, action: 'jump', carrier: undefined, elapsed: 0, duration: DURATIONS.jump[1], facing: random() < 0.5 ? -1 : 1 }
+}
+
+// How many animals stand under this one.
+function stackDepth(pet: GardenActivity, byId: ReadonlyMap<string, GardenActivity>) {
+  let depth = 0
+  for (let below = pet; below.action === 'ride' && below.carrier !== undefined && depth < STACK_HEIGHT; depth++) {
+    const next = byId.get(below.carrier)
+    if (!next) break
+    below = next
+  }
+  return depth
+}
+
+// Undoes any half of a stack whose other half has gone off to eat, sleep, court or be carried.
+function settleStacks(pets: readonly GardenActivity[], random: () => number) {
+  const byId = new Map(pets.map(pet => [pet.id, pet]))
+  return pets.map(pet => {
+    let next = pet
+    if (pet.carrier !== undefined || pet.action === 'ride') {
+      const below = pet.carrier === undefined ? undefined : byId.get(pet.carrier)
+      if (pet.action !== 'ride' || !below || below.action === 'sleep' || below.carrying !== pet.id) {
+        next = pet.action === 'ride' ? hopOff(pet, random) : { ...pet, carrier: undefined }
+      }
+    }
+    if (pet.mount !== undefined) {
+      const target = byId.get(pet.mount)
+      if (pet.action !== 'walk' || !target || target.action === 'sleep' || target.carrying !== pet.id) next = { ...next, mount: undefined }
+    }
+    if (pet.carrying !== undefined) {
+      const above = byId.get(pet.carrying)
+      const held = above && (above.action === 'ride' ? above.carrier === pet.id : above.action === 'walk' && above.mount === pet.id)
+      if (!held || pet.action === 'sleep') next = { ...next, carrying: undefined }
+    }
+    return next
+  })
+}
+
+// Lets go of any stacks these animals are part of, as when one is picked up.
+export function unstackGardenPets(pets: readonly GardenActivity[], ids: ReadonlySet<string>, random = Math.random): GardenActivity[] {
+  if (!ids.size || !pets.some(pet => isStacked(pet) && (ids.has(pet.id) || [pet.mount, pet.carrier, pet.carrying].some(id => id !== undefined && ids.has(id))))) return [...pets]
+  return settleStacks(pets.map(pet => {
+    if (!ids.has(pet.id) || !isStacked(pet)) return pet
+    const free = { ...pet, mount: undefined, carrier: undefined, carrying: undefined }
+    return pet.action === 'ride' || pet.mount !== undefined ? { ...free, action: 'look' as const, elapsed: 0, duration: 1.2 } : free
+  }), random)
 }
 
 function startChat(pet: GardenActivity, other: GardenActivity, replies: boolean): GardenActivity {
@@ -98,6 +161,8 @@ export function stepGardenActivity(
   // Scales speeds and distances, which are shares of the walking track, so they stay steady on screen in a wider Garden.
   pace = 1,
 ): GardenActivity[] {
+  pets = settleStacks(pets, random)
+  const before = new Map(pets.map(pet => [pet.id, pet]))
   const awake = new Set(pets.filter(pet => pet.action !== 'sleep').map(pet => pet.id))
   const next = pets.map(pet => {
     if (pet.partner && (paused.has(pet.id) || paused.has(pet.partner) || !awake.has(pet.partner))) {
@@ -105,16 +170,17 @@ export function stepGardenActivity(
     }
     if (paused.has(pet.id) || pet.action === 'sleep') return pet
     const elapsed = Math.min(pet.duration, pet.elapsed + dt)
-    const speed = reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED
-      : pet.action === 'fly' ? FLY_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0
+    const speed = (reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED
+      : pet.action === 'fly' ? FLY_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0) * (pet.carrying === undefined ? 1 : LADEN)
     let x = Math.max(0, Math.min(1, pet.x + speed * pace * (elapsed - pet.elapsed) * pet.facing))
     const flying = pet.action === 'fly'
     // Fliers turn back at the edge of the Garden instead of landing there.
     const turning = !reduced && (pet.action === 'look' && pet.elapsed < pet.duration / 2 && elapsed >= pet.duration / 2
       || flying && (pet.facing === 1 ? x === 1 : x === 0))
     const walkingOrRunning = pet.action === 'walk' || pet.action === 'run'
-    const arrived = pet.action === 'walk' && pet.seeking !== undefined && (x - pet.seeking) * pet.facing >= 0
-    if (arrived) x = pet.seeking!
+    const goal = pet.seeking ?? (pet.mount === undefined ? undefined : before.get(pet.mount)?.x)
+    const arrived = pet.action === 'walk' && goal !== undefined && (x - goal) * pet.facing >= 0
+    if (arrived) x = goal
     const reachedEdge = speed > 0 && walkingOrRunning && (pet.facing === 1 ? x === 1 : x === 0)
     return {
       ...pet, x, elapsed: reachedEdge || arrived ? pet.duration : elapsed,
@@ -127,6 +193,38 @@ export function stepGardenActivity(
   for (let i = 0; i < next.length; i++) {
     const pet = next[i]
     if (paused.has(pet.id) || pet.action === 'sleep' || pet.elapsed < pet.duration) continue
+    const find = (id?: string) => id === undefined ? -1 : next.findIndex(other => other.id === id)
+    if (pet.action === 'ride') {
+      // The top of a stack climbs down first.
+      if (pet.carrying !== undefined) next[i] = { ...pet, elapsed: 0, duration: 1.5 }
+      else {
+        const below = find(pet.carrier)
+        next[i] = hopOff(pet, random)
+        if (below !== -1 && next[below].carrying === pet.id) next[below] = { ...next[below], carrying: undefined }
+      }
+      continue
+    }
+    if (pet.mount !== undefined) {
+      const target = find(pet.mount)
+      const other = next[target]
+      if (other && other.carrying === pet.id && Math.abs(other.x - pet.x) <= 0.05 * pace) {
+        next[i] = { ...pet, action: 'ride', mount: undefined, carrier: other.id, x: other.x, facing: other.facing, elapsed: 0,
+          duration: DURATIONS.ride[0] + random() * (DURATIONS.ride[1] - DURATIONS.ride[0]), partner: undefined, seeking: undefined }
+      } else {
+        next[i] = { ...pet, action: 'look', mount: undefined, elapsed: 0, duration: 1.2 }
+        if (other?.carrying === pet.id) next[target] = { ...other, carrying: undefined }
+      }
+      continue
+    }
+    if (pet.carrying !== undefined) {
+      // A carrier waits for its rider to climb on, then wanders about with it.
+      const climbing = next[find(pet.carrying)]?.action !== 'ride'
+      const action = climbing || random() < 0.3 ? 'look' : 'walk'
+      const [min, max] = DURATIONS[action]
+      const facing = action === 'look' ? pet.facing : pet.x <= 0.06 ? 1 : pet.x >= 0.94 ? -1 : random() < 0.7 ? pet.facing : pet.facing === 1 ? -1 : 1
+      next[i] = { ...pet, action, facing, elapsed: 0, duration: climbing ? 0.6 : min + random() * (max - min), partner: undefined, seeking: undefined }
+      continue
+    }
     const nearby = reduced ? undefined : seats?.get(pet.id)
     if (nearby?.length) {
       const seat = nearby.find(spot => Math.abs(pet.x - spot.position) <= spot.reach)
@@ -155,6 +253,26 @@ export function stepGardenActivity(
         continue
       }
     }
+    if (!reduced && next.length > 1 && pet.action !== 'talk' && random() < STACK_CHANCE) {
+      const byId = new Map(next.map(other => [other.id, other]))
+      let target = -1
+      next.forEach((other, index) => {
+        const distance = Math.abs(other.x - pet.x)
+        if (other.id === pet.id || paused.has(other.id) || other.carrying !== undefined || other.mount !== undefined
+          || !(other.action === 'walk' || other.action === 'look' || other.action === 'ride') || other.seeking !== undefined
+          || distance > STACK_REACH * pace || stackDepth(other, byId) >= STACK_HEIGHT - 1) return
+        if (target === -1 || distance < Math.abs(next[target].x - pet.x)) target = index
+      })
+      if (target !== -1) {
+        const other = next[target]
+        const approach = Math.abs(other.x - pet.x) / (WALK_SPEED * pace)
+        next[i] = { ...pet, action: 'walk', mount: other.id, facing: other.x >= pet.x ? 1 : -1, elapsed: 0,
+          duration: approach * 2 + 1, partner: undefined, seeking: undefined }
+        next[target] = other.action === 'ride' ? { ...other, carrying: pet.id }
+          : { ...other, carrying: pet.id, action: 'look', elapsed: 0, duration: approach + 0.6, partner: undefined, seeking: undefined }
+        continue
+      }
+    }
     const choices = reduced ? ['look', 'sit'] as const : ACTIONS
     const picked = pet.action === 'talk' ? 'look' : choices[Math.floor(random() * choices.length)]
     const action = pet.flies && (picked === 'run' || picked === 'jump') ? 'fly' : picked
@@ -163,6 +281,14 @@ export function stepGardenActivity(
     const facing = moving ? pet.x <= 0.06 ? 1 : pet.x >= 0.94 ? -1 : random() < 0.7 ? pet.facing : pet.facing === 1 ? -1 : 1 : pet.facing
     next[i] = { ...pet, action, facing, elapsed: 0, duration: min + random() * (max - min), partner: undefined, seeking: undefined }
     if (action === 'fly') next[i].altitude = 0.5 + random() * 0.5
+  }
+  // Riders move with whatever they stand on, all the way up the stack.
+  for (let level = 0; level < STACK_HEIGHT; level++) {
+    const byId = new Map(next.map(pet => [pet.id, pet]))
+    for (let i = 0; i < next.length; i++) {
+      const below = next[i].action === 'ride' && next[i].carrier !== undefined ? byId.get(next[i].carrier!) : undefined
+      if (below && (below.x !== next[i].x || below.facing !== next[i].facing)) next[i] = { ...next[i], x: below.x, facing: below.facing }
+    }
   }
   return next
 }

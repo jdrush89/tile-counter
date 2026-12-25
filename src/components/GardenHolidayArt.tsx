@@ -9,7 +9,7 @@ const DARK_WOOD = '#6b4528'
 // Where each piece stands in the Garden (in screen widths of 100cqw) and its relative size.
 // Every holiday uses the same two or three spots, so they never crowd one another.
 const PLACES: Record<HolidayItem, readonly [left: number, size: number]> = {
-  reindeer: [101, 12], candycane: [74.5, 5.2], snowman: [17.5, 6.5],
+  reindeer: [101, 11], candycane: [74.5, 5.2], snowman: [17.5, 6.5],
   cauldron: [101, 7.5], ghost: [74.5, 6],
   teddy: [101, 11], heartballoons: [74.5, 6.5],
   potofgold: [101, 6.5], clover: [74.5, 6],
@@ -42,7 +42,7 @@ const NOTES: Record<HolidayItem, string> = {
 export const holidayNote = (item: HolidayItem, holiday: Holiday) => `${NOTES[item]} Comes out every ${HOLIDAY_NAMES[holiday]}.`
 // Height over width of each piece's art, so a tall piece still fits on its shelf.
 const RATIO: Record<HolidayItem, number> = {
-  reindeer: 112 / 124, candycane: 164 / 72, snowman: 128 / 96, cauldron: 94 / 90, ghost: 114 / 104, teddy: 122 / 110,
+  reindeer: 1, candycane: 164 / 72, snowman: 128 / 96, cauldron: 94 / 90, ghost: 114 / 104, teddy: 122 / 110,
   heartballoons: 148 / 90, potofgold: 84 / 100, clover: 126 / 100, basket: 94 / 120, eggtree: 132 / 84, flagpole: 172 / 104,
   grill: 116 / 100, turkey: 112 / 120, cornucopia: 96 / 128, bigclock: 132 / 80, partyballoons: 148 / 90,
 }
@@ -73,9 +73,7 @@ export function HolidayArt({ item, seat = false }: { item: HolidayItem; seat?: b
   const id = useId()
   switch (item) {
     case 'reindeer': return (
-      <Art item={item} viewBox="0 -12 124 112">
-        <rect x="2" y="76" width="15" height="13" rx="2.5" fill="#394746" />
-        <path d="M17 80Q25 76 31 66" stroke="#4a5557" strokeWidth="4" fill="none" />
+      <Art item={item} viewBox="12 -12 112 112">
         <g fill="#a8692d" stroke="#6b3d1c" strokeWidth="2">
           <rect x="43" y="62" width="12" height="33" rx="6" /><rect x="80" y="62" width="12" height="33" rx="6" />
         </g>
