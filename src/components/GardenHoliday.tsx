@@ -124,19 +124,37 @@ const LIGHTS: Record<Holiday, readonly string[]> = {
   thanksgiving: ['#ff8a1f', '#ffd447', '#d9532b', '#ffb347'],
   newyear: ['#ffd447', '#ffffff', '#ffd447', '#cfd8e3'],
 }
-const SWAGS = 92
-const SWAG = Array.from({ length: SWAGS }, () => 'q10 13 20 0').join('')
-const BULBS = [0.2, 0.5, 0.8].flatMap((t, slot) => Array.from({ length: SWAGS }, (_, swag) => ({
-  x: dp(swag * 20 + t * 20), y: dp(5 + 26 * t * (1 - t)), color: (swag + slot * 2 + (swag % 3)) % 4,
-})))
+type ForestTree = readonly [center: number, height: number]
+// Two strands loop from tree to tree, one along the lower boughs and one higher up, each tied this far up its trees.
+const STRANDS = [0.34, 0.58]
 
-// A string of lights draped along the hedge.
-function Lights({ holiday }: { holiday: Holiday }) {
-  return <svg className="garden-lights" viewBox={`0 0 ${SWAGS * 20} 22`} preserveAspectRatio="none" aria-hidden="true">
-    <path className="garden-lights-wire" d={`M0 5${SWAG}`} vectorEffect="non-scaling-stroke" />
+function strands(trees: readonly ForestTree[]) {
+  return STRANDS.map(rise => {
+    const knots = trees.map(([x, height]) => [x, 100 - height * rise] as const)
+    const bulbs: [number, number][] = []
+    const swags = knots.slice(1).map(([x1, y1], index) => {
+      const [x0, y0] = knots[index]
+      const cx = (x0 + x1) / 2
+      const cy = 2 * (Math.max(y0, y1) + 7) - (y0 + y1) / 2
+      for (let step = 1; step < 6; step++) {
+        const t = step / 6, u = 1 - t
+        bulbs.push([dp(u * u * x0 + 2 * u * t * cx + t * t * x1), dp(u * u * y0 + 2 * u * t * cy + t * t * y1)])
+      }
+      return `Q${dp(cx)} ${dp(cy)} ${x1} ${dp(y1)}`
+    })
+    return { wire: `M${knots[0][0]} ${dp(knots[0][1])}${swags.join('')}`, bulbs }
+  })
+}
+
+// Strings of lights looped through the forest. The SVG covers the same box as the forest.
+function Lights({ holiday, trees }: { holiday: Holiday; trees: readonly ForestTree[] }) {
+  const lines = strands(trees)
+  const bulbs = lines.flatMap(line => line.bulbs)
+  return <svg className="garden-lights" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    {lines.map(({ wire }) => <path key={wire} className="garden-lights-wire" d={wire} vectorEffect="non-scaling-stroke" />)}
     {LIGHTS[holiday].map((color, group) => (
       <path key={group} className="garden-bulbs" style={vars({ '--bulb': color, '--delay': `${group * -0.45}s` })} vectorEffect="non-scaling-stroke"
-        d={BULBS.filter(bulb => bulb.color === group).map(({ x, y }) => `M${x} ${y}h.01`).join('')} />
+        d={bulbs.filter((_, index) => index % 4 === group).map(([x, y]) => `M${x} ${y}h.01`).join('')} />
     ))}
   </svg>
 }
@@ -283,10 +301,10 @@ const CENTERPIECE: Partial<Record<Holiday, ReactNode>> = {
   july4: <Scatter holiday="july4" />,
 }
 
-// What each season adds to the meadow for free: a string of lights and a centerpiece.
-export const HolidayScenery = memo(function HolidayScenery({ holiday }: { holiday: Holiday }) {
+// What each season adds for free: lights in the forest and a centerpiece at its edge.
+export const HolidayScenery = memo(function HolidayScenery({ holiday, trees }: { holiday: Holiday; trees: readonly ForestTree[] }) {
   return <>
-    <Lights holiday={holiday} />
+    <Lights holiday={holiday} trees={trees} />
     {CENTERPIECE[holiday]}
   </>
 })

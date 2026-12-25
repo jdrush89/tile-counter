@@ -89,17 +89,18 @@ export function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
 const metals = ['#df9255', '#dce6ec', '#ffd447', '#a9f1db', '#8fe1ff']
 
 // Holiday pieces are bought once, then packed away until their season comes round again.
+// They stand behind the furniture, so they never cover a piece the player bought for good.
 export function GardenAwards({ progress, holiday }: { progress: GardenProgress; holiday?: Holiday }) {
   return <>
+    {holiday && HOLIDAY_ITEMS[holiday].map(item => progress.decorations.has(item) &&
+      <div key={item} className={`garden-ornament garden-holiday-item garden-holiday-item-${item}`} style={holidayStyle(item)}>
+        <HolidayArt item={item} seat />
+      </div>)}
     {DECORATIONS.map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-${item}`}><Ornament item={item} seat /></div>)}
     {FURNITURE.map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-furniture garden-furniture-${item}`} style={furnitureStyle(item)}>
         <FurnitureArt item={item} seat />
-      </div>)}
-    {holiday && HOLIDAY_ITEMS[holiday].map(item => progress.decorations.has(item) &&
-      <div key={item} className={`garden-ornament garden-holiday-item garden-holiday-item-${item}`} style={holidayStyle(item)}>
-        <HolidayArt item={item} seat />
       </div>)}
     {progress.trophies.length > 0 && <div className="garden-ornament garden-trophies" aria-label="Garden trophies">
       {TIERS.map((tier, i) => {
