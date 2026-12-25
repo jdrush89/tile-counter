@@ -97,13 +97,13 @@
 .garden-snow-near { stop-color: oklch(0.43 0.1 154); }
 .garden-snow-far { stop-color: oklch(0.6 0.075 162); }
 
-/* A string of lights draped along the hedge. */
+/* Strings of lights looped through the forest, in the same box as .garden-forest. */
 .garden-lights {
   position: absolute;
-  left: 0;
-  bottom: calc(var(--garden-ground-height) + min(17cqh, 7.5rem) * 0.3);
-  width: 100%;
-  height: min(2.6rem, 6.5cqh);
+  left: 246cqw;
+  bottom: var(--garden-ground-height);
+  width: 86.5cqw;
+  height: min(52cqh, 42cqw, 24rem);
   overflow: visible;
 }
 .garden-lights-wire { fill: none; stroke: #2e3a34; stroke-width: 1.5px; }
@@ -120,7 +120,7 @@
   to { opacity: 0.4; }
 }
 
-/* Free centerpieces that the season sets out. */
+/* Free centerpieces that the season sets out at the edge of the forest, between the swing and the hammock. */
 .garden-holiday-piece,
 .garden-scatter {
   position: absolute;
@@ -128,16 +128,16 @@
 }
 .garden-holiday-piece {
   bottom: var(--garden-ground-height);
-  left: 28cqw;
+  left: 250cqw;
   translate: -50% 0;
 }
 .garden-holiday-piece svg { display: block; width: 100%; height: auto; overflow: visible; }
 .garden-scene[data-time="night"] .garden-holiday-piece { filter: brightness(0.78); }
-.garden-holiday-tree { width: clamp(3.6rem, 9cqw, 7.5rem); }
-.garden-holiday-pumpkins { width: clamp(4.5rem, 13cqw, 10rem); }
-.garden-holiday-topiary { width: clamp(3rem, 7.5cqw, 6rem); }
-.garden-holiday-scarecrow { width: clamp(3.4rem, 8cqw, 6.5rem); }
-.garden-holiday-banner { left: 30cqw; width: clamp(7rem, 20cqw, 15rem); }
+.garden-holiday-tree { width: clamp(3.6rem, 8cqw, 7.5rem); }
+.garden-holiday-pumpkins { width: clamp(4rem, 8.5cqw, 8rem); }
+.garden-holiday-topiary { width: clamp(3rem, 6.5cqw, 6rem); }
+.garden-holiday-scarecrow { width: clamp(3.4rem, 7.5cqw, 6.5rem); }
+.garden-holiday-banner { width: clamp(7rem, 10.5cqw, 14rem); }
 
 .garden-scatter { inset: 0; }
 .garden-scatter i {

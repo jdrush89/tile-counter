@@ -176,6 +176,9 @@ function GardenSky() {
 }
 
 const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H400V0Z'
+// Each forest tree's center and height, as percentages of the forest's width and height.
+const GARDEN_FOREST_FAR = [[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78]] as const
+const GARDEN_FOREST_NEAR = [[0, 49], [13, 61], [27, 55], [42, 69], [55, 55], [70, 65], [85, 52], [100, 63]] as const
 
 function GardenLandscape({ holiday }: { holiday?: Holiday }) {
   return (
@@ -249,16 +252,15 @@ function GardenLandscape({ holiday }: { holiday?: Holiday }) {
         <path className="garden-lily" d="M96 1.5a8 2.4 0 1 0 16 0zM232 1.5a6 2 0 1 0 12 0zM338 1.5a8 2.4 0 1 0 16 0z" />
       </svg>
       <div className="garden-forest">
-        {[[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78],
-          [0, 49], [13, 61], [27, 55], [42, 69], [55, 55], [70, 65], [85, 52], [100, 63]].map(([left, height], index) => (
-          <svg key={left} className={index < 7 ? 'garden-tree garden-tree-distant' : 'garden-tree'}
+        {[...GARDEN_FOREST_FAR, ...GARDEN_FOREST_NEAR].map(([left, height], index) => (
+          <svg key={left} className={index < GARDEN_FOREST_FAR.length ? 'garden-tree garden-tree-distant' : 'garden-tree'}
             style={{ left: `${left}%`, height: `${height}%` }} viewBox="0 0 80 114" preserveAspectRatio="xMidYMax meet">
             <path className="garden-tree-trunk" d="M35 113l2-42h6l3 42Z" />
             <path d="M40 1 61 39H52L70 63H59L79 91Q40 108 1 91l20-28H10l18-24H19Z" />
           </svg>
         ))}
       </div>
-      {holiday && <HolidayScenery holiday={holiday} />}
+      {holiday && <HolidayScenery holiday={holiday} trees={GARDEN_FOREST_NEAR} />}
     </div>
   )
 }
