@@ -4,7 +4,7 @@ import { mergeAccountData, EMPTY_ACCOUNT_DATA } from './account-data.ts'
 import { GARDEN_DAY_MS, getGardenPetStats, layGardenEgg, type PetGarden } from './garden.ts'
 import {
   abilities, contestPlaces, contestSeed, countingCoins, DAILY_FURNITURE, enterCompetition, findGardenMates, FURNITURE, furnitureForDate, gameEventSchema,
-  gardenProgress, giveTreat, isTreat, mergeGameEvents, petKey, prize, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
+  gardenProgress, giveTreat, isTreat, mergeGameEvents, petKey, prize, SHOP, SPORTS, sportForDate, SPORT_STATS, TIERS, TREAT_MS, type GameEvent,
 } from './garden-game.ts'
 import { getHistoryDateKey } from './history.ts'
 
@@ -68,6 +68,21 @@ test('each piece of furniture can be bought once for its price', () => {
   const progress = gardenProgress(events)
   assert.deepEqual([...progress.decorations], ['sofa'])
   assert.equal(progress.coins, 10)
+  assert.equal(progress.rejected, 1)
+})
+
+test('holiday pieces are priced by the shop and bought once like other scenery', () => {
+  const events: GameEvent[] = [
+    credit,
+    { kind: 'buy', at: noon + 1, id: 'a', item: 'candycane' },
+    { kind: 'buy', at: noon + 2, id: 'b', item: 'candycane' },
+    { kind: 'buy', at: noon + 3, id: 'c', item: 'clover' },
+    { kind: 'buy', at: noon + 4, id: 'd', item: 'reindeer' },
+  ]
+  assert.ok(events.every(event => gameEventSchema.safeParse(event).success))
+  const progress = gardenProgress(events)
+  assert.deepEqual([...progress.decorations], ['candycane', 'clover'])
+  assert.equal(progress.coins, 100 - SHOP.candycane.cost - SHOP.clover.cost)
   assert.equal(progress.rejected, 1)
 })
 

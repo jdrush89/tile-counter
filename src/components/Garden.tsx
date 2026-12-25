@@ -10,9 +10,12 @@ import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, typ
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
+import { HOLIDAYS, HOLIDAY_NAMES, holidayForDate, type Holiday } from '@/lib/garden-holiday'
+import { getHistoryDateKey } from '@/lib/history'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
+import { HolidayBackdrop, HolidayScenery, HolidaySky, HolidayWeather } from './GardenHoliday'
 import { ContestView } from './GardenContest'
 import { ShopView } from './GardenShop'
 import foodBag from './garden-food.svg'
@@ -174,9 +177,10 @@ function GardenSky() {
 
 const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H400V0Z'
 
-function GardenLandscape() {
+function GardenLandscape({ holiday }: { holiday?: Holiday }) {
   return (
     <div className="garden-landscape" aria-hidden="true">
+      {holiday && <HolidayBackdrop holiday={holiday} />}
       <svg className="garden-hedge" viewBox="0 0 800 100" preserveAspectRatio="none">
         <path d="M0 100V58q20-26 50-8 22-38 58-19 38-42 71 3 35-12 63 22 38-14 66 14 32-19 66-3 29-19 62 1 32-32 73-16 26-35 61-19 39-41 74 1 38-17 63 14 41-15 67 21 15-12 26-11v42Z" />
         <path className="garden-grass" d="M121 98l-5-7m5 7 3-10m77 10 6-7m100 7-4-9m4 9 6-6m173 6 5-7m119 7-5-8m5 8 7-6m68 6 5-10" />
@@ -254,6 +258,7 @@ function GardenLandscape() {
           </svg>
         ))}
       </div>
+      {holiday && <HolidayScenery holiday={holiday} />}
     </div>
   )
 }
@@ -701,6 +706,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const selectedPet = tool ? undefined
     : inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
   const time = getGardenTime(now)
+  const [holidayPick, setHolidayPick] = useState<Holiday | 'none'>()
+  const holiday = holidayPick === 'none' ? undefined : holidayPick ?? holidayForDate(getHistoryDateKey(new Date(now)))
 
   useEffect(() => {
     const expiries = Array.from(progressData.training.values()).flatMap(skill => Object.values(skill.boosts))
@@ -1010,7 +1017,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 
-        <div ref={scene} className="garden-scene" data-time={time} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
+        <div ref={scene} className="garden-scene" data-time={time} data-holiday={holiday} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
           data-dragging={dragging} tabIndex={0} role="region" aria-label="Garden landscape"
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return
@@ -1067,14 +1074,15 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             inspectTarget(event.target.dataset.nameTarget)
           }}>
           <GardenSky />
+          {holiday && <HolidaySky holiday={holiday} />}
           <div className="garden-world" style={{
             width: `${GARDEN_WIDTH * 100}%`,
             transform: `translateX(${-camera.left * camera.zoom * 100 / GARDEN_WIDTH}%) scale(${camera.zoom})`,
             '--garden-zoom': camera.zoom,
             '--garden-width': GARDEN_WIDTH,
           } as CSSProperties}>
-          <GardenLandscape />
-          <GardenAwards progress={progressData} />
+          <GardenLandscape holiday={holiday} />
+          <GardenAwards progress={progressData} holiday={holiday} />
           {visitor && (
             <div className="garden-visitor garden-animal"
               style={{ '--animal-size': `${getGardenGrowth(visitor, now).width}px` } as CSSProperties}
@@ -1148,6 +1156,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             </div>
           )}
           </div>
+          {holiday && <HolidayWeather holiday={holiday} />}
         </div>
 
         <footer className="garden-actions">
@@ -1175,6 +1184,16 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             ))}
             {Array.from({ length: Math.max(0, 7 - 3 - TREATS.length) }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
+          {debug && (
+            <label className="garden-holiday-picker"><span>Holiday</span>
+              <select aria-label="Holiday" className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground" value={holidayPick ?? 'auto'}
+                onChange={event => setHolidayPick(event.target.value === 'auto' ? undefined : event.target.value as Holiday | 'none')}>
+                <option value="auto">Today ({holiday ? HOLIDAY_NAMES[holiday] : 'none'})</option>
+                <option value="none">None</option>
+                {HOLIDAYS.map(id => <option key={id} value={id}>{HOLIDAY_NAMES[id]}</option>)}
+              </select>
+            </label>
+          )}
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>
           <span className="sr-only" role="status">{happyName ? `${happyName} is happy!` : ''}</span>
@@ -1183,7 +1202,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
           onDone={() => { setWatching(undefined); setNow(Date.now()) }} />}
         {contesting && <ContestView garden={state?.kind === 'pet' ? state : undefined} progress={progressData} now={now} debug={debug}
           renderAnimal={renderAnimal} returnFocus={competeButton} onDone={closeContest} onEnter={enterContest} />}
-        {shopping && <ShopView progress={progressData} now={now} renderAnimal={renderAnimal} returnFocus={shopOpener}
+        {shopping && <ShopView progress={progressData} now={now} holiday={holiday} renderAnimal={renderAnimal} returnFocus={shopOpener}
           recordEvent={recordGame} onDone={closeShop} />}
     </main>
   )

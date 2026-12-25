@@ -53,7 +53,7 @@ export function furnitureStyle(item: Furniture): CSSProperties {
 }
 
 // An invisible block from a seat's top down to the ground, measured by the Garden so animals can climb up and sit.
-function Seat({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+export function Seat({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
   return <rect data-garden-seat="1" x={x} y={y} width={width} height={height - y} fill="none" />
 }
 
@@ -65,7 +65,7 @@ function Art({ item, viewBox, children }: { item: Furniture; viewBox: string; ch
   )
 }
 
-function Glow({ id, cx, cy, rx, ry, color }: { id: string; cx: number; cy: number; rx: number; ry: number; color: string }) {
+export function Glow({ id, cx, cy, rx, ry, color }: { id: string; cx: number; cy: number; rx: number; ry: number; color: string }) {
   return <>
     <defs>
       <radialGradient id={id}>

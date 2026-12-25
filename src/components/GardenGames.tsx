@@ -2,7 +2,9 @@ import type { Ref } from 'react'
 import { Coins, Storefront, Trophy } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { DECORATIONS, FURNITURE, SHOP, TIERS, type Decoration, type GardenProgress, type Treat } from '@/lib/garden-game'
+import { HOLIDAY_ITEMS, type Holiday } from '@/lib/garden-holiday'
 import { FurnitureArt, furnitureStyle } from './GardenFurniture'
+import { HolidayArt, holidayStyle } from './GardenHolidayArt'
 import './GardenGames.css'
 
 export function TreatIcon({ item }: { item: Treat }) {
@@ -86,13 +88,18 @@ export function Ornament({ item, seat }: { item: Decoration; seat?: boolean }) {
 
 const metals = ['#df9255', '#dce6ec', '#ffd447', '#a9f1db', '#8fe1ff']
 
-export function GardenAwards({ progress }: { progress: GardenProgress }) {
+// Holiday pieces are bought once, then packed away until their season comes round again.
+export function GardenAwards({ progress, holiday }: { progress: GardenProgress; holiday?: Holiday }) {
   return <>
     {DECORATIONS.map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-${item}`}><Ornament item={item} seat /></div>)}
     {FURNITURE.map(item => progress.decorations.has(item) &&
       <div key={item} className={`garden-ornament garden-furniture garden-furniture-${item}`} style={furnitureStyle(item)}>
         <FurnitureArt item={item} seat />
+      </div>)}
+    {holiday && HOLIDAY_ITEMS[holiday].map(item => progress.decorations.has(item) &&
+      <div key={item} className={`garden-ornament garden-holiday-item garden-holiday-item-${item}`} style={holidayStyle(item)}>
+        <HolidayArt item={item} seat />
       </div>)}
     {progress.trophies.length > 0 && <div className="garden-ornament garden-trophies" aria-label="Garden trophies">
       {TIERS.map((tier, i) => {
