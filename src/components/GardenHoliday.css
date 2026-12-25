@@ -30,6 +30,7 @@
 .garden-scene[data-time="night"] .garden-weather:not([data-shape="dot"]) { opacity: 0.8; }
 
 .garden-weather[data-motion="rise"] i { animation: garden-rise var(--duration) linear var(--delay) infinite, garden-sway var(--sway) ease-in-out infinite alternate; }
+.garden-weather[data-motion="blow"] i { left: 0; top: var(--y); animation: garden-blow var(--duration) linear var(--delay) infinite, garden-gust var(--sway) ease-in-out infinite alternate; }
 .garden-weather[data-motion="fly"] i { left: 0; top: var(--y); animation: garden-fly var(--duration) linear var(--delay) infinite, garden-flap 0.45s ease-in-out infinite alternate; }
 
 @keyframes garden-fall {
@@ -48,6 +49,14 @@
 @keyframes garden-fly {
   from { transform: translateX(-10cqw); }
   to { transform: translateX(110cqw); }
+}
+@keyframes garden-blow {
+  from { transform: translateX(-8cqw) rotate(0turn); }
+  to { transform: translateX(108cqw) rotate(2turn); }
+}
+@keyframes garden-gust {
+  from { translate: 0 -1.8rem; }
+  to { translate: 0 1.8rem; }
 }
 @keyframes garden-flap {
   from { translate: 0 -0.7rem; scale: 1 1; }
@@ -83,7 +92,7 @@
   32%, 100% { opacity: 0; scale: 1.12; }
 }
 
-/* Rainbow and the gradients that dust the trees with snow. */
+/* Rainbow for St. Patrick's Day. */
 .garden-rainbow {
   position: absolute;
   left: 27cqw;
@@ -93,9 +102,6 @@
   opacity: 0.8;
 }
 .garden-scene[data-time="night"] .garden-rainbow { opacity: 0.35; }
-.garden-snow-defs { position: absolute; }
-.garden-snow-near { stop-color: oklch(0.43 0.1 154); }
-.garden-snow-far { stop-color: oklch(0.6 0.075 162); }
 
 /* Strings of lights looped through the forest, in the same box as .garden-forest. */
 .garden-lights {
@@ -176,21 +182,7 @@
 .garden-jack-face { fill: #3a1a05; transition: fill 1.5s ease; }
 .garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-jack-face { fill: #ffe27a; filter: drop-shadow(0 0 2px #ffb020); }
 
-/* Snow: white ground, frosted hedge, white-capped trees. */
-.garden-scene[data-holiday="christmas"] { --snow: #fff; }
-.garden-scene[data-holiday="christmas"][data-time="night"] { --snow: #bccbe3; }
 .garden-scene[data-holiday="christmas"][data-time="day"] { background-color: oklch(0.84 0.045 235); }
-.garden-scene[data-holiday="christmas"][data-time] .garden-ground {
-  border-top-color: #b8cfe2;
-  background: linear-gradient(var(--snow), color-mix(in oklab, var(--snow) 86%, #9fbdd8) 45%, color-mix(in oklab, var(--snow) 70%, #7e9cc0));
-}
-.garden-scene[data-holiday="christmas"] .garden-hedge { fill: oklch(0.87 0.04 175); }
-.garden-scene[data-holiday="christmas"][data-time="night"] .garden-hedge { fill: oklch(0.55 0.05 200); }
-.garden-scene[data-holiday="christmas"][data-time] .garden-grass { stroke: oklch(0.84 0.03 230); }
-.garden-scene[data-holiday="christmas"][data-time="night"] .garden-grass { stroke: oklch(0.6 0.04 250); }
-.garden-scene[data-holiday="christmas"] :is(.garden-stems, .garden-flowers) { visibility: hidden; }
-.garden-scene[data-holiday="christmas"] .garden-tree { fill: url(#garden-snow-tree); }
-.garden-scene[data-holiday="christmas"] .garden-tree-distant { fill: url(#garden-snow-tree-far); }
 
 /* Smaller tints for the other seasons. */
 .garden-scene[data-holiday="halloween"][data-time="day"] { background-color: oklch(0.76 0.07 305); }
@@ -222,11 +214,11 @@
 .garden-holiday-picker {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.5rem;
-  margin-top: 0.4rem;
   font-size: 0.8rem;
 }
+/* Readable over snow as well as grass. */
+.garden-holiday-picker > span { padding: 0.1rem 0.45rem; border-radius: 0.35rem; background: oklch(0.2 0.02 260 / 0.72); color: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
   .garden-weather[data-motion] i { animation: none; left: var(--x); top: var(--y); }

@@ -4,18 +4,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
-import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, type GardenActivity } from '@/lib/garden-activity'
+import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
 import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
 import { HOLIDAYS, HOLIDAY_NAMES, holidayForDate, type Holiday } from '@/lib/garden-holiday'
+import { WEATHERS, WEATHER_NAMES, weatherForDate, type Weather } from '@/lib/garden-weather'
 import { getHistoryDateKey } from '@/lib/history'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
 import { HolidayBackdrop, HolidayScenery, HolidaySky, HolidayWeather } from './GardenHoliday'
+import { GardenWeather, SnowDefs, WeatherSky } from './GardenWeather'
 import { ContestView } from './GardenContest'
 import { ShopView } from './GardenShop'
 import foodBag from './garden-food.svg'
@@ -100,6 +102,8 @@ const GARDEN_PACE = 3.4 / GARDEN_WIDTH
 const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
 // A walker's width before it has been laid out.
 const WALKER_GUESS = 60
+// How far up an animal's box its back is, where a rider sits.
+const GARDEN_BACK = 0.6
 
 function gardenPetName(pet: GardenPet | undefined) {
   return pet?.name ?? GARDEN_ANIMALS.find(animal => animal.id === pet?.animalId)?.name ?? 'Your animal'
@@ -164,9 +168,15 @@ function GardenHeat() {
   )
 }
 
+const GARDEN_SUN_RAYS = Array.from({ length: 12 }, (_, index) => {
+  const [x, y] = [Math.cos(index * Math.PI / 6), Math.sin(index * Math.PI / 6)]
+  return `M${(652 + x * 33).toFixed(1)} ${(106 + y * 33).toFixed(1)}L${(652 + x * 45).toFixed(1)} ${(106 + y * 45).toFixed(1)}`
+}).join('')
+
 function GardenSky() {
   return (
       <svg className="garden-sky" viewBox="0 0 800 240" preserveAspectRatio="xMidYMin meet" aria-hidden="true">
+        <path className="garden-sun-rays" d={GARDEN_SUN_RAYS} />
         <circle className="garden-sun" cx="652" cy="106" r="24" />
         <path className="garden-moon" d="M653 80a26 26 0 1 0 26 36 24 24 0 0 1-26-36Z" />
         <path className="garden-stars" d="M76 45h.1m61 55h.1m45-60h.1m63 117h.1m28-75h.1m54-57h.1m68 100h.1m55-76h.1m62 44h.1m55-62h.1m24 138h.1m107-112h.1m39 75h.1m25-88h.1" />
@@ -180,9 +190,10 @@ const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H400V0Z'
 const GARDEN_FOREST_FAR = [[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78]] as const
 const GARDEN_FOREST_NEAR = [[0, 49], [13, 61], [27, 55], [42, 69], [55, 55], [70, 65], [85, 52], [100, 63]] as const
 
-function GardenLandscape({ holiday }: { holiday?: Holiday }) {
+function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean }) {
   return (
     <div className="garden-landscape" aria-hidden="true">
+      {snowy && <SnowDefs />}
       {holiday && <HolidayBackdrop holiday={holiday} />}
       <svg className="garden-hedge" viewBox="0 0 800 100" preserveAspectRatio="none">
         <path d="M0 100V58q20-26 50-8 22-38 58-19 38-42 71 3 35-12 63 22 38-14 66 14 32-19 66-3 29-19 62 1 32-32 73-16 26-35 61-19 39-41 74 1 38-17 63 14 41-15 67 21 15-12 26-11v42Z" />
@@ -265,7 +276,7 @@ function GardenLandscape({ holiday }: { holiday?: Holiday }) {
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim: depth }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim: depth, ridingOn, level = 0 }: {
   state: GardenPet
   motion: GardenActivity
   now: number
@@ -277,6 +288,9 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   renderAnimal: RenderAnimal
   rise: number
   swim: number
+  // The name of the animal this one is standing on, and how high up the stack it is.
+  ridingOn?: string
+  level?: number
 }) {
   const { id, action, x, facing, stride } = motion
   const growth = getGardenGrowth(state, now)
@@ -285,7 +299,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   // A carried animal's legs flop against the swing.
   const phase = carried ? Math.round(-carried.angle * facing * 6) / 4
     : action === 'walk' || action === 'run' || action === 'fly' ? Math.floor(stride * 4) / 4 : 0
-  const pose = action === 'sleep' ? action : action === 'sit' && !carried ? action : undefined
+  const pose = action === 'sleep' ? action : (action === 'sit' || action === 'ride') && !carried ? 'sit' : undefined
   const sprite = useMemo(() => renderAnimal(state.animalId, phase, pose, state.paletteId),
     [renderAnimal, state.animalId, state.paletteId, phase, pose])
   const name = GARDEN_ANIMALS.find(animal => animal.id === state.animalId)?.name
@@ -302,8 +316,9 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       '--jump': swim > 0 ? 0 : getGardenJump(motion),
       '--fly': flight,
       '--rise': `${rise}px`,
-      // Tall perches like the tree house take a moment to climb.
-      '--climb': `${180 + Math.max(0, rise - 60) * 4}ms`,
+      // Tall perches like the tree house take a moment to climb; riders keep pace with the animal under them.
+      '--climb': level ? '260ms' : `${180 + Math.max(0, rise - 60) * 4}ms`,
+      ...(level && !carried && { zIndex: 2 + level }),
       // Sleepers float rather than sink.
       '--swim': action === 'sleep' ? swim * 0.3 : swim,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
@@ -317,7 +332,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       <div className="garden-animal" data-pet-id={id} data-stage={growth.stage.toLowerCase()} data-happy={happy} data-treated={Boolean(treat)} role="button"
         tabIndex={0} data-name-target={id} data-inspected={inspected}
         aria-pressed={inspected}
-        aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}${inLove ? ', in love' : ''}`}>
+        aria-label={`${state.name ? `${state.name}, ` : ''}${gender}, ${growth.stage} ${name}${action === 'sleep' ? ', asleep' : ''}${ridingOn ? `, riding on ${ridingOn}` : ''}${inLove ? ', in love' : ''}`}>
         {sprite}
         {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
       </div>
@@ -384,10 +399,24 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
   const courtship = useRef({ courting, onCourted, celebrating })
   useEffect(() => { courtship.current = { courting, onCourted, celebrating } }, [courting, onCourted, celebrating])
 
-  function footing({ id, x }: GardenActivity) {
-    if (!terrain) return { rise: 0, swim: 0 }
-    const center = walkerCenter(terrain, x, walkerWidths.current.get(id) ?? WALKER_GUESS)
-    return { rise: riseAt(terrain, center), swim: swimAt(terrain, center) }
+  const byId = new Map(motion.map(activity => [activity.id, activity]))
+  // Where each animal stands: on the ground, or on the back of the animal under it, centred over it.
+  function footing(activity: GardenActivity, level = 0): { x: number; rise: number; swim: number; level: number } {
+    const width = walkerWidths.current.get(activity.id) ?? WALKER_GUESS
+    const below = activity.action === 'ride' && activity.carrier !== undefined && level < 3 ? byId.get(activity.carrier) : undefined
+    if (below) {
+      const under = footing(below, level + 1)
+      const belowWidth = walkerWidths.current.get(below.id) ?? WALKER_GUESS
+      const x = terrain ? walkerPosition(terrain, walkerCenter(terrain, under.x, belowWidth), width) : under.x
+      return { x, rise: under.rise + belowWidth * 0.8 * (GARDEN_BACK - under.swim * SWIM_DEPTH), swim: 0, level: under.level + 1 }
+    }
+    if (!terrain) return { x: activity.x, rise: 0, swim: 0, level: 0 }
+    const center = walkerCenter(terrain, activity.x, width)
+    return { x: activity.x, rise: riseAt(terrain, center), swim: swimAt(terrain, center), level: 0 }
+  }
+  const nameOf = (id?: string) => {
+    const resident = pets.find(other => other.id === id)?.pet
+    return resident && (resident.name || GARDEN_ANIMALS.find(animal => animal.id === resident.animalId)?.name)
   }
 
   function dropFood(event: MouseEvent<HTMLDivElement>) {
@@ -460,7 +489,9 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       if (ground?.seats.length) {
         for (const pet of fed.pets) seats.set(pet.id, seatsFor(ground, walkerWidths.current.get(pet.id) ?? WALKER_GUESS))
       }
-      previous.current = stepGardenActivity(fed.pets, dt, fed.busy, reduced.matches, Math.random, seats, GARDEN_PACE)
+      // Animals being carried or courting step out of any stack first.
+      const leaving = new Set([...carries.current.keys(), ...(pair ?? [])])
+      previous.current = stepGardenActivity(unstackGardenPets(fed.pets, leaving), dt, fed.busy, reduced.matches, Math.random, seats, GARDEN_PACE)
       if (pair && !pair.some(id => still.has(id))) {
         const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches, GARDEN_PACE)
         previous.current = court.pets
@@ -571,10 +602,11 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       {motion.map((activity, index) => {
         const resident = pets[index]
         if (resident?.id !== activity.id) return null
-        return <GardenAnimal key={activity.id} state={resident.pet} motion={activity} now={now}
+        const { x, ...place } = footing(activity)
+        return <GardenAnimal key={activity.id} state={resident.pet} motion={x === activity.x ? activity : { ...activity, x }} now={now}
           happy={happy === activity.id || celebrating.includes(activity.id)} treat={treated?.id === activity.id ? treated : undefined}
           inspected={inspected === activity.id} inLove={lovers.has(activity.id)} carried={carried.get(activity.id)}
-          renderAnimal={renderAnimal} {...footing(activity)} />
+          renderAnimal={renderAnimal} {...place} ridingOn={place.level ? nameOf(activity.carrier) : undefined} />
       })}
     </div>
   )
@@ -708,8 +740,14 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const selectedPet = tool ? undefined
     : inspectedPet === 'visitor' ? visitor : pets.find(({ id }) => id === inspectedPet)?.pet
   const time = getGardenTime(now)
+  const today = getHistoryDateKey(new Date(now))
   const [holidayPick, setHolidayPick] = useState<Holiday | 'none'>()
-  const holiday = holidayPick === 'none' ? undefined : holidayPick ?? holidayForDate(getHistoryDateKey(new Date(now)))
+  const holiday = holidayPick === 'none' ? undefined : holidayPick ?? holidayForDate(today)
+  const [weatherPick, setWeatherPick] = useState<Weather>()
+  const weather = weatherPick ?? weatherForDate(today)
+  const snowy = holiday === 'christmas' || weather === 'snowy'
+  // Christmas snow gives way when the day's own weather brings rain or snow.
+  const holidayDrift = holiday === 'christmas' && (weather === 'rainy' || weather === 'stormy' || weather === 'snowy') ? undefined : holiday
 
   useEffect(() => {
     const expiries = Array.from(progressData.training.values()).flatMap(skill => Object.values(skill.boosts))
@@ -1020,7 +1058,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         </header>
 
         <div ref={scene} className="garden-scene" data-time={time} data-holiday={holiday} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
-          data-dragging={dragging} tabIndex={0} role="region" aria-label="Garden landscape"
+          data-dragging={dragging} data-weather={weather} data-snow={snowy} tabIndex={0} role="region"
+          aria-label={`Garden landscape, ${WEATHER_NAMES[weather].toLowerCase()} day`}
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return
             ignoreClick.current = false
@@ -1076,6 +1115,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             inspectTarget(event.target.dataset.nameTarget)
           }}>
           <GardenSky />
+          <WeatherSky weather={weather} />
           {holiday && <HolidaySky holiday={holiday} />}
           <div className="garden-world" style={{
             width: `${GARDEN_WIDTH * 100}%`,
@@ -1083,7 +1123,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             '--garden-zoom': camera.zoom,
             '--garden-width': GARDEN_WIDTH,
           } as CSSProperties}>
-          <GardenLandscape holiday={holiday} />
+          <GardenLandscape holiday={holiday} snowy={snowy} />
           <GardenAwards progress={progressData} holiday={holiday} />
           {visitor && (
             <div className="garden-visitor garden-animal"
@@ -1158,7 +1198,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             </div>
           )}
           </div>
-          {holiday && <HolidayWeather holiday={holiday} />}
+          <GardenWeather weather={weather} />
+          {holidayDrift && <HolidayWeather holiday={holidayDrift} />}
         </div>
 
         <footer className="garden-actions">
@@ -1187,14 +1228,23 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             {Array.from({ length: Math.max(0, 7 - 3 - TREATS.length) }, (_, index) => <span key={index} className="garden-slot" aria-hidden="true" />)}
           </div>
           {debug && (
-            <label className="garden-holiday-picker"><span>Holiday</span>
-              <select aria-label="Holiday" className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground" value={holidayPick ?? 'auto'}
-                onChange={event => setHolidayPick(event.target.value === 'auto' ? undefined : event.target.value as Holiday | 'none')}>
-                <option value="auto">Today ({holiday ? HOLIDAY_NAMES[holiday] : 'none'})</option>
-                <option value="none">None</option>
-                {HOLIDAYS.map(id => <option key={id} value={id}>{HOLIDAY_NAMES[id]}</option>)}
-              </select>
-            </label>
+            <div className="garden-debug-pickers">
+              <label className="garden-holiday-picker"><span>Holiday</span>
+                <select aria-label="Holiday" className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground" value={holidayPick ?? 'auto'}
+                  onChange={event => setHolidayPick(event.target.value === 'auto' ? undefined : event.target.value as Holiday | 'none')}>
+                  <option value="auto">Today ({HOLIDAY_NAMES[holidayForDate(today)!] ?? 'none'})</option>
+                  <option value="none">None</option>
+                  {HOLIDAYS.map(id => <option key={id} value={id}>{HOLIDAY_NAMES[id]}</option>)}
+                </select>
+              </label>
+              <label className="garden-holiday-picker"><span>Weather</span>
+                <select aria-label="Weather" className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground" value={weatherPick ?? 'auto'}
+                  onChange={event => setWeatherPick(event.target.value === 'auto' ? undefined : event.target.value as Weather)}>
+                  <option value="auto">Today ({WEATHER_NAMES[weatherForDate(today)]})</option>
+                  {WEATHERS.map(id => <option key={id} value={id}>{WEATHER_NAMES[id]}</option>)}
+                </select>
+              </label>
+            </div>
           )}
           <span className="sr-only" role="status">{adoptionNotice}</span>
           <span className="sr-only" role="status">{laidEgg ? 'An egg was laid.' : ''}</span>

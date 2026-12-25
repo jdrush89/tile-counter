@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { canGardenFly, COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity } from './garden-activity.ts'
+import { canGardenFly, COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from './garden-activity.ts'
 
 const unpaused = new Set<string>()
 
@@ -112,4 +112,52 @@ test('a slower pace covers less of a wider Garden with the same stride', () => {
   const [wider] = stepGardenActivity([walker], 1, unpaused, false, Math.random, undefined, 0.5)
   assert.ok(Math.abs((wider.x - 0.5) * 2 - (wide.x - 0.5)) < 1e-9)
   assert.ok(Math.abs(wider.stride - wide.stride) < 1e-9)
+})
+
+test('animals climb onto a neighbour, ride as it walks, stack three high, and climb down from the top', () => {
+  const rolls = (...values: number[]) => () => values.length ? values.shift()! : 0.5
+  const until = (pets: GardenActivity[], done: (pets: GardenActivity[]) => boolean) => {
+    for (let step = 0; step < 40 && !done(pets); step++) pets = stepGardenActivity(pets, 0.25, unpaused, false, rolls())
+    return pets
+  }
+  const base = { ...startGardenActivity('base', 0, false), x: 0.5, facing: 1 as const, action: 'walk' as const, elapsed: 0, duration: 30 }
+  const climber = { ...startGardenActivity('climber', 1, false), x: 0.4, action: 'look' as const, elapsed: 2, duration: 2 }
+  let pets = stepGardenActivity([climber, base], 0.01, unpaused, false, rolls(0.9, 0))
+  assert.equal(pets[0].mount, 'base')
+  assert.equal(pets[1].carrying, 'climber')
+  assert.equal(pets[1].action, 'look')
+  pets = until(pets, ([rider]) => rider.action === 'ride')
+  assert.equal(pets[0].carrier, 'base')
+
+  const mounted = pets[1].x
+  pets = until(pets, ([, below]) => Math.abs(below.x - mounted) > 0.02)
+  assert.equal(pets[0].action, 'ride')
+  assert.equal(pets[0].x, pets[1].x)
+  assert.equal(pets[0].facing, pets[1].facing)
+
+  const third = { ...startGardenActivity('third', 2, false), x: pets[1].x - 0.1, action: 'look' as const, elapsed: 2, duration: 2 }
+  pets = stepGardenActivity([...pets, third], 0.01, unpaused, false, rolls(0.9, 0))
+  assert.equal(pets[2].mount, 'climber')
+  assert.equal(pets[0].carrying, 'third')
+  pets = until(pets, ([, , top]) => top.action === 'ride')
+  assert.equal(pets[2].x, pets[1].x)
+
+  // A fourth animal finds no room on top.
+  const fourth = { ...startGardenActivity('fourth', 3, false), x: pets[1].x - 0.1, action: 'look' as const, elapsed: 2, duration: 2 }
+  assert.equal(stepGardenActivity([...pets, fourth], 0.01, unpaused, false, rolls(0.9, 0))[3].mount, undefined)
+
+  const middleDone = stepGardenActivity([{ ...pets[0], elapsed: pets[0].duration }, pets[1], pets[2]], 0.01, unpaused, false, rolls())
+  assert.equal(middleDone[0].action, 'ride')
+  const topDone = stepGardenActivity([pets[0], pets[1], { ...pets[2], elapsed: pets[2].duration }], 0.01, unpaused, false, rolls())
+  assert.equal(topDone[2].action, 'jump')
+  assert.equal(topDone[2].carrier, undefined)
+  assert.equal(topDone[0].carrying, undefined)
+  assert.equal(topDone[0].action, 'ride')
+
+  // Picking up the bottom animal sends the rest tumbling off.
+  const grabbed = stepGardenActivity(unstackGardenPets(pets, new Set(['base'])), 0.01, unpaused, false, rolls())
+  assert.deepEqual(grabbed.map(pet => [pet.action, pet.carrier, pet.carrying]), [['jump', undefined, 'third'], [pets[1].action, undefined, undefined], ['ride', 'climber', undefined]])
+  // Animals that fall asleep let go too.
+  const asleep = stepGardenActivity([pets[0], { ...pets[1], action: 'sleep' }], 0.01, unpaused, false, rolls())
+  assert.deepEqual(asleep.map(pet => [pet.action, pet.carrier, pet.carrying]), [['jump', undefined, undefined], ['sleep', undefined, undefined]])
 })
