@@ -12,6 +12,7 @@ import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } fro
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
 import { HOLIDAYS, HOLIDAY_NAMES, holidayForDate, type Holiday } from '@/lib/garden-holiday'
 import { WEATHERS, WEATHER_NAMES, weatherForDate, type Weather } from '@/lib/garden-weather'
+import { clampGardenCamera, gardenFocus, zoomGardenCamera } from '@/lib/garden-camera'
 import { getHistoryDateKey } from '@/lib/history'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
@@ -99,7 +100,6 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
 const GARDEN_WIDTH = 4.6 // In viewport widths.
 // Animal speeds are shares of the walking track, tuned for a Garden 3.4 viewports wide.
 const GARDEN_PACE = 3.4 / GARDEN_WIDTH
-const GARDEN_MIN_ZOOM = 1 / GARDEN_WIDTH
 // A walker's width before it has been laid out.
 const WALKER_GUESS = 60
 // How far up an animal's box its back is, where a rider sits.
@@ -110,7 +110,7 @@ function gardenPetName(pet: GardenPet | undefined) {
 }
 
 function clampGardenLeft(left: number, zoom: number) {
-  return Math.max(0, Math.min(left, GARDEN_WIDTH - 1 / zoom))
+  return clampGardenCamera(left, zoom, GARDEN_WIDTH)
 }
 
 // Measures the walking track and the things animals can stand on or swim in, in the garden's unscaled pixels.
@@ -646,6 +646,9 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const [dragging, setDragging] = useState(false)
   const drag = useRef<{ pointer: number; x: number; left: number; moved: boolean } | null>(null)
   const ignoreClick = useRef(false)
+  // Fingers on the landscape, and the zoom, spread, and spot between them when a pinch began.
+  const touches = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ spread: number; zoom: number; focus: number } | null>(null)
   useEffect(() => {
     const viewport = scene.current
     if (!viewport) return
@@ -655,13 +658,16 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
       const { left, width, height } = viewport.getBoundingClientRect()
       const anchor = (event.clientX - left) / width
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1)
-      setCamera(current => {
-        const zoom = Math.min(1.7, Math.max(GARDEN_MIN_ZOOM, current.zoom * Math.exp(-delta * 0.002)))
-        return { zoom, left: clampGardenLeft(current.left + anchor * (1 / current.zoom - 1 / zoom), zoom) }
-      })
+      setCamera(current => zoomGardenCamera(gardenFocus(current, anchor), anchor, current.zoom * Math.exp(-delta * 0.002), GARDEN_WIDTH))
     }
+    // Safari zooms the whole page on a pinch unless told not to; pinches here zoom the Garden instead.
+    const keepPageZoom = (event: Event) => event.preventDefault()
     viewport.addEventListener('wheel', zoomAtPointer, { passive: false })
-    return () => viewport.removeEventListener('wheel', zoomAtPointer)
+    viewport.addEventListener('gesturestart', keepPageZoom)
+    return () => {
+      viewport.removeEventListener('wheel', zoomAtPointer)
+      viewport.removeEventListener('gesturestart', keepPageZoom)
+    }
   }, [])
   useEffect(() => {
     const enable = (event: KeyboardEvent) => {
@@ -1017,6 +1023,51 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
     if (!tool || isEgg) setInspectedPet(id)
   }
 
+  function pinchSpan(viewport: HTMLElement) {
+    const [a, b] = touches.current.values()
+    const { left, width } = viewport.getBoundingClientRect()
+    return { anchor: ((a.x + b.x) / 2 - left) / width, spread: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+  }
+
+  // A second finger turns any drag, rub, or grab into a pinch that zooms around the spot between the fingers.
+  function touchDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'touch') return
+    if (event.isPrimary) {
+      touches.current.clear()
+      pinch.current = null
+    }
+    touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pinch.current) event.stopPropagation()
+    if (pinch.current || touches.current.size < 2) return
+    event.stopPropagation()
+    const viewport = event.currentTarget
+    for (const id of touches.current.keys()) {
+      // Taking both fingers ends whatever the first one was doing.
+      try { viewport.setPointerCapture(id) } catch { touches.current.delete(id) }
+    }
+    if (touches.current.size < 2) return
+    drag.current = null
+    setDragging(false)
+    ignoreClick.current = true
+    const { anchor, spread } = pinchSpan(viewport)
+    pinch.current = { spread, zoom: camera.zoom, focus: gardenFocus(camera, anchor) }
+  }
+
+  function touchMove(event: PointerEvent<HTMLDivElement>) {
+    const start = pinch.current
+    if (!start || !touches.current.has(event.pointerId)) return
+    event.stopPropagation()
+    touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const { anchor, spread } = pinchSpan(event.currentTarget)
+    setCamera(zoomGardenCamera(start.focus, anchor, start.zoom * spread / start.spread, GARDEN_WIDTH))
+  }
+
+  function touchUp(event: PointerEvent<HTMLDivElement>) {
+    if (!touches.current.delete(event.pointerId) || !pinch.current) return
+    event.stopPropagation()
+    if (touches.current.size < 2) pinch.current = null
+  }
+
   function endDrag(event: PointerEvent<HTMLDivElement>) {
     if (drag.current?.pointer !== event.pointerId) return
     drag.current = null
@@ -1060,6 +1111,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         <div ref={scene} className="garden-scene" data-time={time} data-holiday={holiday} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
           data-dragging={dragging} data-weather={weather} data-snow={snowy} tabIndex={0} role="region"
           aria-label={`Garden landscape, ${WEATHER_NAMES[weather].toLowerCase()} day`}
+          onPointerDownCapture={touchDown} onPointerMoveCapture={touchMove}
+          onPointerUpCapture={touchUp} onPointerCancelCapture={touchUp}
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0) return
             ignoreClick.current = false

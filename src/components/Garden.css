@@ -132,7 +132,9 @@
   transition: background-color 1.5s ease;
 }
 
-.garden-scene[data-rub="false"][data-feed="false"] { cursor: grab; touch-action: none; user-select: none; }
+/* The Garden handles every touch itself, so pinches zoom the Garden rather than the page. */
+.garden-scene { touch-action: none; }
+.garden-scene[data-rub="false"][data-feed="false"] { cursor: grab; user-select: none; }
 .garden-scene[data-dragging="true"],
 .garden-scene[data-dragging="true"] * { cursor: grabbing !important; }
 .garden-scene:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
