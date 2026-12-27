@@ -183,6 +183,16 @@ test('a release on one device survives a sync with a copy that still has the ani
   assert.deepEqual(getGardenResidents(mergeGardenAdoptions(pipOnly, mossOnly)).map(({ pet }) => pet.name), ['Pip'])
 })
 
+test('an earlier day\'s visitor can be brought back to the gate and let in', () => {
+  const starter: PetGarden = { kind: 'pet', animalId: 0, hatchedAt: 19_000 * GARDEN_DAY_MS }
+  const now = 20_000 * GARDEN_DAY_MS + 5_000
+  assert.equal(getGardenVisitor(starter, now, 19_999)?.visitDay, 19_999)
+  assert.equal(adoptGardenVisitor(starter, 19_999, now), undefined)
+  const garden = adoptGardenVisitor(starter, 19_999, now, 19_999)
+  assert.equal(garden?.adopted?.[0].visitDay, 19_999)
+  assert.equal(getGardenVisitor(garden!, now, 19_999), undefined)
+})
+
 test('any species can visit the gate, species already in the Garden rarely do, and the visitor stays put all day', () => {
   const hatchedAt = 19_000 * GARDEN_DAY_MS
   const visits = (garden: PetGarden) => {
