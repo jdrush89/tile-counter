@@ -3,7 +3,7 @@ import { ArrowLeft, HandGrabbing, HandPalm, Heart, X } from '@phosphor-icons/rea
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
+import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, releaseGardenPet, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
 import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
 import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
@@ -46,12 +46,24 @@ function GardenEggStats({ egg, now, onClose }: { egg: GardenBrood; now: number; 
   )
 }
 
-function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, onClose }: {
+function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, onlyAnimal, onRelease, onClose }: {
   training?: Training
   inLove: boolean
+  onlyAnimal: boolean
+  onRelease?: () => void
   pet: GardenPet & { visitDay?: number }; now: number; visitor: boolean; starterHatchedAt: number; onClose: () => void
 }) {
+  const [confirming, setConfirming] = useState(false)
+  const releaseButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
+  const asked = useRef(false)
+  useEffect(() => {
+    if (confirming) cancelButton.current?.focus()
+    else if (asked.current) releaseButton.current?.focus()
+    asked.current = confirming
+  }, [confirming])
   const species = GARDEN_ANIMALS.find(animal => animal.id === pet.animalId)?.name
+  const name = pet.name ?? species
   const days = Math.max(0, now - pet.hatchedAt) / GARDEN_DAY_MS
   const age = days >= 1 ? Math.floor(days) : Math.floor(days * 24)
   const ageUnit = days >= 1 ? 'day' : 'hour'
@@ -61,7 +73,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
   return (
     <aside className="garden-stats" aria-label="Animal stats">
       <div className="garden-stats-title">
-        <h2>{pet.name ?? species}</h2>
+        <h2>{name}</h2>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close animal stats"><X /></Button>
       </div>
       <dl>
@@ -69,6 +81,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
         <div><dt>Sleep schedule</dt><dd>{isGardenNocturnal(pet.animalId) ? 'Nocturnal' : 'Diurnal'}</dd></div>
         <div><dt>Gender</dt><dd>{gender === 'female' ? '♀ Female' : '♂ Male'}</dd></div>
         <div><dt>Age</dt><dd>{age === 0 ? 'Under an hour' : `${age} ${ageUnit}${age === 1 ? '' : 's'}`}</dd></div>
+        <div><dt>Stage</dt><dd>{getGardenGrowth(pet, now).stage}</dd></div>
         {inLove && <div><dt>Mood</dt><dd>♥ In love</dd></div>}
       </dl>
       <label>Happiness <meter min={0} max={100} value={happiness} /></label>
@@ -93,6 +106,19 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
           return until && until > now && <p key={item}>{SHOP[item].name}: {Math.ceil((until - now) / 60_000)} min left</p>
         })}
       </div>
+      {onRelease && (confirming
+        ? <div className="garden-release" role="group" aria-labelledby="garden-release-question">
+          <p id="garden-release-question">Release {name} back into the wild? This can't be undone.</p>
+          <div className="garden-release-actions">
+            <Button type="button" size="sm" variant="destructive" onClick={onRelease}>Release</Button>
+            <Button ref={cancelButton} type="button" size="sm" variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
+          </div>
+        </div>
+        : <div className="garden-release">
+          <Button ref={releaseButton} type="button" size="sm" variant="outline" disabled={onlyAnimal}
+            aria-describedby={onlyAnimal ? 'garden-release-note' : undefined} onClick={() => setConfirming(true)}>Release {name}</Button>
+          {onlyAnimal && <p id="garden-release-note">{name} is your only animal, so they can't be released.</p>}
+        </div>)}
     </aside>
   )
 }
@@ -974,6 +1000,16 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
         : `${who} and ${gardenPetName(partner.pet)} are in love!`)
   }
 
+  function releasePet(id: string) {
+    const pet = pets.find(entry => entry.id === id)?.pet
+    if (state?.kind !== 'pet' || !pet || pets.length < 2) return
+    const releasedAt = Date.now()
+    setInspectedPet(undefined)
+    onChange(previous => releaseGardenPet(previous, id, releasedAt))
+    setHint(`${gardenPetName(pet)} was released back into the wild.`)
+    rubButton.current?.focus({ preventScroll: true })
+  }
+
   function admitVisitor() {
     if (state?.kind !== 'pet' || !visitor) return
     const admittedAt = Date.now()
@@ -1102,9 +1138,11 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             )}
           </div>}
           {selectedEgg && <GardenEggStats egg={selectedEgg} now={now} onClose={() => setInspectedPet(undefined)} />}
-          {selectedPet && state?.kind === 'pet' && <GardenStats pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
+          {selectedPet && state?.kind === 'pet' && <GardenStats key={inspectedPet} pet={selectedPet} now={now} visitor={inspectedPet === 'visitor'} starterHatchedAt={state.hatchedAt}
             training={inspectedPet ? progressData.training.get(petKey(state, inspectedPet)) : undefined}
             inLove={inspectedPet !== undefined && lovers.has(inspectedPet)}
+            onlyAnimal={pets.length < 2}
+            onRelease={inspectedPet && inspectedPet !== 'visitor' ? () => releasePet(inspectedPet) : undefined}
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 

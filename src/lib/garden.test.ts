@@ -4,7 +4,7 @@ import { ANIMAL_OPTIONS, DAILY_ANIMALS, GARDEN_ANIMALS } from './animals.ts'
 import { getGardenNoise } from './garden-activity.ts'
 import { GARDEN_EGG_DESIGNS } from './garden-eggs.ts'
 import { GARDEN_BASE_AFFINITIES } from './garden-stats.ts'
-import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenCare, getGardenGender, getGardenGrowth, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, mergeGardenAdoptions, validateGardenName, type PetGarden } from './garden.ts'
+import { adoptGardenVisitor, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, GARDEN_SPECIES, generateGardenName, getGardenCare, getGardenGender, getGardenGrowth, getGardenResidents, getGardenVisitor, getNamedGardenAdoptions, getRubProgress, HATCH_TIME_MS, mergeGardenAdoptions, releaseGardenPet, validateGardenName, type PetGarden } from './garden.ts'
 
 test('starter draw offers three distinct labeled species without changing the catalog', () => {
   const firstThree = GARDEN_ANIMALS.slice(0, 3)
@@ -150,4 +150,35 @@ test('older adoptees get stable names without taking existing names', () => {
   assert.match(validateGardenName(' dort ', pets) ?? '', /already/)
   assert.match(validateGardenName('  ', pets) ?? '', /Enter/)
   assert.equal(validateGardenName('Higglesby', pets), undefined)
+})
+
+test('released animals leave the Garden, but the last animal stays', () => {
+  const garden: PetGarden = {
+    kind: 'pet', animalId: 0, hatchedAt: 0, name: 'Pip',
+    adopted: [{ animalId: 1, hatchedAt: 0, name: 'Moss', visitDay: 5 }],
+  }
+  const withoutMoss = releaseGardenPet(garden, '5', 10) as PetGarden
+  assert.deepEqual(getGardenResidents(withoutMoss).map(({ id }) => id), ['starter'])
+  assert.equal(releaseGardenPet(withoutMoss, 'starter', 20), withoutMoss)
+
+  const withoutPip = releaseGardenPet(garden, 'starter', 10) as PetGarden
+  assert.deepEqual(getGardenResidents(withoutPip).map(({ pet }) => pet.name), ['Moss'])
+  assert.equal(releaseGardenPet(withoutPip, '5', 20), withoutPip)
+})
+
+test('a release on one device survives a sync with a copy that still has the animal', () => {
+  const garden: PetGarden = {
+    kind: 'pet', animalId: 0, hatchedAt: 0, name: 'Pip',
+    adopted: [{ animalId: 1, hatchedAt: 0, name: 'Moss', visitDay: 5 }, { animalId: 2, hatchedAt: 0, name: 'Fern', visitDay: 6 }],
+  }
+  const released = releaseGardenPet(garden, '5', 10) as PetGarden
+  for (const merged of [mergeGardenAdoptions(released, garden), mergeGardenAdoptions(garden, released)]) {
+    assert.deepEqual(getGardenResidents(merged).map(({ pet }) => pet.name), ['Pip', 'Fern'])
+  }
+
+  // Releasing different animals on each device can't empty the Garden.
+  const twoLeft = releaseGardenPet(garden, '6', 5) as PetGarden
+  const pipOnly = releaseGardenPet(twoLeft, '5', 10) as PetGarden
+  const mossOnly = releaseGardenPet(twoLeft, 'starter', 20) as PetGarden
+  assert.deepEqual(getGardenResidents(mergeGardenAdoptions(pipOnly, mossOnly)).map(({ pet }) => pet.name), ['Pip'])
 })

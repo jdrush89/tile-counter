@@ -10,7 +10,7 @@ function describeGarden(value: unknown) {
   const garden = value as GardenState
   const name = GARDEN_ANIMALS.find(animal => animal.id === garden.animalId)?.name
   if (garden.kind === 'egg') return `${name} egg`
-  const count = garden.adopted?.length ?? 0
+  const count = garden.adopted?.filter(pet => !pet.releasedAt).length ?? 0
   return `${garden.name ? `${garden.name} (${name})` : name}, hatched ${new Date(garden.hatchedAt).toLocaleDateString()}${count ? `, with ${count} adopted ${count === 1 ? 'animal' : 'animals'}` : ''}`
 }
 

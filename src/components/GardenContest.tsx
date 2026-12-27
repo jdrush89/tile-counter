@@ -29,13 +29,15 @@ export const ContestView = memo(function ContestView({ garden, progress, now, de
   garden?: PetGarden; progress: GardenProgress; now: number; debug: boolean; renderAnimal: RenderAnimal
   onEnter: (entry: Competition) => void; onDone: () => void; returnFocus: RefObject<HTMLElement | null>
 }) {
-  const [id, select] = useState('starter')
+  const [picked, select] = useState('starter')
   const [pick, choose] = useState<Sport>()
   const entering = useRef(false)
   const date = getHistoryDateKey(new Date(now))
   const sport = debug && pick ? pick : sportForDate(date)
   const result = debug ? undefined : progress.competitions.get(date)
   const residents = useMemo(() => garden ? getGardenResidents(garden) : [], [garden])
+  // The starter may have been released, so fall back to the first animal still in the Garden.
+  const id = residents.some(entry => entry.id === picked) ? picked : residents[0]?.id ?? picked
   const pet = residents.find(entry => entry.id === id)?.pet
   const training = garden && progress.training.get(petKey(garden, id))
   const tier = training?.tiers[sport] ?? 0
