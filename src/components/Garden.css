@@ -503,6 +503,9 @@
 
 .garden-walker:is(:hover, :focus-within) { z-index: 3; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
+/* The art draws bodies slightly see-through for the tally tiles. In the Garden they are solid, so scenery never shows
+   through an animal. Glows, like the anglerfish's lure, still pulse. */
+.garden-scene .garden-animal .animal-sprite :is([fill="white"], [stroke="white"]):not(.animal-glow) { fill-opacity: 1; opacity: 1; }
 .garden-walker[data-action="sleep"] .animal-sprite {
   transform-origin: center bottom;
   animation: garden-breathe 3.8s ease-in-out infinite alternate;

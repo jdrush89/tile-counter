@@ -1406,7 +1406,7 @@ function SwimmingAnglerfish({ legPhase, seated, sleeping }: AnimalSpriteProps) {
         <g transform={sleeping ? 'rotate(53 36 16)' : undefined}>
           <path d={`M36 16 Q40 ${10 + lureBob} 38 ${6 + lureBob}`}
             stroke="white" strokeWidth="1.5" fill="none" strokeLinecap="round" opacity="0.9" />
-          <circle cx="38" cy={5 + lureBob} r="3" fill="white" fillOpacity={lureGlow} />
+          <circle className="animal-glow" cx="38" cy={5 + lureBob} r="3" fill="white" fillOpacity={lureGlow} />
           <circle cx="38" cy={5 + lureBob} r="1.5" fill="white" fillOpacity="0.9" />
         </g>
         {!sleeping && <circle cx="32" cy="18" r="4" fill="oklch(0.25 0 0)" fillOpacity="0.5" />}
