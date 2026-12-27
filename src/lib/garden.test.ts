@@ -30,7 +30,7 @@ test('every garden species has an egg design, ability profile, and noise', () =>
 
 test('species added after Platypus join the tile pickers and Garden but not the daily roster', () => {
   const added = GARDEN_ANIMALS.filter(animal => animal.id >= 32)
-  assert.deepEqual(added.map(animal => animal.name), ['Fox', 'Frog', 'Penguin', 'Owl', 'Bat', 'Butterfly', 'Bee', 'Turtle', 'Octopus', 'Crab', 'Elephant', 'Giraffe', 'Lion', 'Bear', 'Pig', 'Cow', 'Sloth', 'Hedgehog', 'Raccoon', 'Phoenix', 'Axolotl', 'Tardigrade'])
+  assert.deepEqual(added.map(animal => animal.name), ['Fox', 'Frog', 'Penguin', 'Owl', 'Bat', 'Butterfly', 'Bee', 'Turtle', 'Octopus', 'Crab', 'Elephant', 'Giraffe', 'Lion', 'Bear', 'Pig', 'Cow', 'Sloth', 'Hedgehog', 'Raccoon', 'Phoenix', 'Axolotl', 'Tardigrade', 'Kangaroo', 'Koala', 'Panda', 'Zebra', 'Hippo', 'Monkey', 'Duck', 'Flamingo', 'Parrot', 'Peacock', 'Seal', 'Dolphin', 'Jellyfish', 'Ladybug', 'Spider', 'Sheep', 'Llama', 'Tiger', 'Wolf', 'Narwhal'])
   assert.ok(added.every(({ id }) => ANIMAL_OPTIONS.some(option => option.id === id)))
   assert.ok(added.every(({ id }) => !DAILY_ANIMALS.some(animal => animal.id === id)))
 })
@@ -181,4 +181,25 @@ test('a release on one device survives a sync with a copy that still has the ani
   const pipOnly = releaseGardenPet(twoLeft, '5', 10) as PetGarden
   const mossOnly = releaseGardenPet(twoLeft, 'starter', 20) as PetGarden
   assert.deepEqual(getGardenResidents(mergeGardenAdoptions(pipOnly, mossOnly)).map(({ pet }) => pet.name), ['Pip'])
+})
+
+test('species already in the Garden rarely visit the gate, and the visitor stays put all day', () => {
+  const hatchedAt = 19_000 * GARDEN_DAY_MS
+  const visits = (garden: PetGarden) => {
+    const counts = new Map<number, number>()
+    for (let day = 20_000; day < 24_000; day++) {
+      const { animalId } = getGardenVisitor(garden, day * GARDEN_DAY_MS)!
+      counts.set(animalId, (counts.get(animalId) ?? 0) + 1)
+    }
+    return counts
+  }
+  const withDogAndSheep = visits({ kind: 'pet', animalId: 0, hatchedAt, adopted: [{ animalId: 69, hatchedAt, visitDay: 19_500 }] })
+  const withDragon = visits({ kind: 'pet', animalId: 8, hatchedAt })
+  for (const animalId of [0, 69]) assert.ok((withDogAndSheep.get(animalId) ?? 0) * 4 < withDragon.get(animalId)!)
+  assert.ok([54, 56, 62, 69, 72].every(animalId => withDragon.has(animalId)))
+
+  const garden: PetGarden = { kind: 'pet', animalId: 0, hatchedAt, adopted: [{ animalId: 69, hatchedAt, visitDay: 19_500 }] }
+  const now = 20_000 * GARDEN_DAY_MS + 5_000
+  const released = releaseGardenPet(garden, '19500', now) as PetGarden
+  assert.equal(getGardenVisitor(released, now + 1_000)?.animalId, getGardenVisitor(garden, now)?.animalId)
 })
