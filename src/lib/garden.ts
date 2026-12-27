@@ -5,6 +5,8 @@ export type GardenPet = {
   animalId: number; hatchedAt: number; name?: string; gender?: GardenGender
   lastRubbedAt?: number; lastFedAt?: number
   stats?: GardenStats; paletteId?: number
+  // When the animal was released. Its record stays so a sync from another device can't bring it back.
+  releasedAt?: number
 }
 export type AdoptedPet = GardenPet & { visitDay: number }
 export type GardenBrood = {
@@ -108,10 +110,12 @@ export function generateGardenName(usedNames: readonly string[], random = Math.r
 }
 
 export function getNamedGardenAdoptions(garden: PetGarden) {
-  const named = new Set(garden.name ? [nameKey(garden.name)] : [])
+  // Released animals give up their names.
+  const named = new Set(garden.name && !garden.releasedAt ? [nameKey(garden.name)] : [])
   const taken = [...named]
   for (const pet of garden.adopted ?? []) if (pet.name) taken.push(nameKey(pet.name))
   return (garden.adopted ?? []).map(pet => {
+    if (pet.releasedAt) return pet
     const key = pet.name && nameKey(pet.name)
     if (pet.name && key && !named.has(key)) {
       named.add(key)
@@ -156,12 +160,45 @@ export function getGardenGrowth(pet: GardenPet, now: number) {
   }
 }
 
-export function getGardenResidents(garden: PetGarden) {
+function getEveryGardenPet(garden: PetGarden): { id: string; pet: GardenPet }[] {
   return [
     { id: 'starter', pet: garden },
     ...getNamedGardenAdoptions(garden).map(pet => ({ id: String(pet.visitDay), pet })),
     ...(garden.broods ?? []).flatMap(({ id, child }) => child ? [{ id, pet: child }] : []),
   ]
+}
+
+export function getGardenResidents(garden: PetGarden) {
+  return getEveryGardenPet(garden).filter(({ pet }) => !pet.releasedAt)
+}
+
+function setReleasedAt<T extends GardenPet>(pet: T, at?: number): T {
+  const { releasedAt: _, ...rest } = pet
+  return (at === undefined ? rest : { ...rest, releasedAt: at }) as T
+}
+
+function setGardenPetRelease(garden: PetGarden, id: string, at?: number): PetGarden {
+  if (id === 'starter') return setReleasedAt(garden, at)
+  return {
+    ...garden,
+    ...(garden.adopted && { adopted: garden.adopted.map(pet => String(pet.visitDay) === id ? setReleasedAt(pet, at) : pet) }),
+    ...(garden.broods && { broods: garden.broods.map(egg => egg.id === id && egg.child ? { ...egg, child: setReleasedAt(egg.child, at) } : egg) }),
+  }
+}
+
+// Lets an animal go back to the wild for good. The last animal in the Garden can't be released.
+export function releaseGardenPet(garden: GardenState | undefined, id: string, at: number): GardenState | undefined {
+  if (garden?.kind !== 'pet') return garden
+  const residents = getGardenResidents(garden)
+  if (residents.length < 2 || !residents.some(resident => resident.id === id)) return garden
+  return setGardenPetRelease(garden, id, at)
+}
+
+// Releases made on two devices could otherwise empty the Garden, so the last one released stays.
+function keepGardenResident(garden: PetGarden): PetGarden {
+  if (getGardenResidents(garden).length) return garden
+  const latest = getEveryGardenPet(garden).reduce((a, b) => (b.pet.releasedAt ?? 0) > (a.pet.releasedAt ?? 0) ? b : a)
+  return setGardenPetRelease(garden, latest.id)
 }
 
 export function tryGardenBreeding(garden: PetGarden, now: number, random = Math.random): GardenBrood | undefined {
@@ -288,6 +325,11 @@ export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: num
 
 export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGarden {
   const pickName = (a?: string, b?: string) => a && b ? (a < b ? a : b) : a ?? b
+  // A release on either device sticks.
+  const released = (a?: number, b?: number) => {
+    const at = a !== undefined && b !== undefined ? Math.min(a, b) : a ?? b
+    return at === undefined ? {} : { releasedAt: at }
+  }
   const pickGender = (a?: GardenGender, b?: GardenGender) =>
     a && b ? (a < b ? a : b) : a ?? b
   const adopted = new Map<number, AdoptedPet>()
@@ -305,6 +347,7 @@ export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGa
       ...(name ? { name } : {}),
       ...(gender ? { gender } : {}),
       ...(stats ? { stats } : {}),
+      ...(sameAnimal ? released(previous.releasedAt, pet.releasedAt) : {}),
     })
   }
   const name = pickName(local.name, remote.name)
@@ -322,6 +365,7 @@ export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGa
         ...child, ...mergeCare(previous.child, egg.child),
         hatchedAt: Math.min(previous.child.hatchedAt, egg.child.hatchedAt),
         name: pickName(previous.child.name, egg.child.name),
+        ...released(previous.child.releasedAt, egg.child.releasedAt),
       } : child
       broods.set(day, { ...previous, rubs: mergeRubs([...previous.rubs, ...egg.rubs], egg.laidAt), ...(merged ? { child: merged } : {}) })
     } else if ((!previous.child && egg.child) ||
@@ -336,10 +380,11 @@ export function mergeGardenAdoptions(local: PetGarden, remote: PetGarden): PetGa
     ...(name ? { name } : {}),
     ...(gender ? { gender } : {}),
     ...(stats ? { stats } : {}),
+    ...released(local.releasedAt, remote.releasedAt),
     ...(broods.size ? { broods: [...broods.values()].sort((a, b) => a.laidAt - b.laidAt) } : {}),
   }
-  if (!adopted.size) return garden
-  return { ...garden, adopted: getNamedGardenAdoptions({ ...garden, adopted: [...adopted.values()].sort((a, b) => a.visitDay - b.visitDay) }) }
+  if (!adopted.size) return keepGardenResident(garden)
+  return keepGardenResident({ ...garden, adopted: getNamedGardenAdoptions({ ...garden, adopted: [...adopted.values()].sort((a, b) => a.visitDay - b.visitDay) }) })
 }
 
 export function drawGardenEggs<T>(animals: readonly T[], random = Math.random) {

@@ -23,6 +23,7 @@ const gardenPet = z.object({
   lastRubbedAt: z.number().int().nonnegative().optional(),
   lastFedAt: z.number().int().nonnegative().optional(),
   stats: gardenStats.optional(),
+  releasedAt: z.number().int().nonnegative().optional(),
 })
 const dataSchema = z.object({
   tallies: z.array(z.object({
