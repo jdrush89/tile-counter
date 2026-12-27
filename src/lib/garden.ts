@@ -146,7 +146,11 @@ export const GARDEN_SPECIES = [
   [52, 2, 8], [46, 2, 6], [36, 1, 4], [30, 1, 4], [70, 4, 14],
   [84, 3, 10], [44, 2, 7], [236, 8, 26], [200, 7, 22], [150, 5, 16],
   [168, 6, 18], [86, 3, 9], [150, 5, 15], [82, 4, 14], [40, 2, 7],
-  [66, 3, 9], [160, 6, 20], [58, 2, 8], [34, 1, 5],
+  [66, 3, 9], [160, 6, 20], [58, 2, 8], [34, 1, 5], [104, 4, 13],
+  [58, 3, 10], [118, 5, 15], [160, 5, 17], [196, 7, 22], [70, 3, 10],
+  [50, 2, 6], [76, 3, 10], [46, 2, 7], [96, 3, 10], [100, 4, 12],
+  [150, 5, 16], [42, 1, 4], [28, 1, 3], [36, 1, 5], [82, 3, 9],
+  [118, 4, 14], [154, 5, 16], [104, 4, 12], [184, 6, 20],
 ] as const
 
 export function getGardenGrowth(pet: GardenPet, now: number) {
@@ -296,15 +300,32 @@ export function hatchGardenBroods(garden: GardenState | undefined, now: number) 
   }) }
 }
 
-// Choose land animals that fit comfortably in the space outside a gate.
-const WILD_ANIMAL_IDS = [0, 1, 2, 3, 4, 7, 12, 17, 22, 29] as const
+// Real animals that fit comfortably in the space outside a gate.
+const WILD_ANIMAL_IDS = [
+  0, 1, 2, 3, 4, 7, 12, 17, 21, 22, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 46, 48, 49, 50, 52, 53,
+  54, 55, 56, 59, 60, 61, 62, 63, 64, 67, 68, 69, 70, 72,
+] as const
+// A species that already lives in the Garden is this much less likely to visit.
+const RESIDENT_SPECIES_WEIGHT = 0.1
+
+// Uses the Garden as it was when the day began, so the visitor stays the same all day.
+function pickWildSpecies(garden: PetGarden, visitDay: number, roll: number) {
+  const dayStart = visitDay * GARDEN_DAY_MS
+  const resident = new Set(getEveryGardenPet(garden)
+    .filter(({ id, pet }) => (id === 'starter' || pet.hatchedAt < dayStart) && (pet.releasedAt ?? Infinity) >= dayStart)
+    .map(({ pet }) => pet.animalId))
+  const weights = WILD_ANIMAL_IDS.map(id => resident.has(id) ? RESIDENT_SPECIES_WEIGHT : 1)
+  let target = roll * weights.reduce((sum, weight) => sum + weight, 0)
+  const index = weights.findIndex(weight => (target -= weight) < 0)
+  return WILD_ANIMAL_IDS[index === -1 ? WILD_ANIMAL_IDS.length - 1 : index]
+}
 
 export function getGardenVisitor(garden: PetGarden, now: number) {
   const visitDay = Math.floor(now / GARDEN_DAY_MS)
   if (garden.adopted?.some(pet => pet.visitDay === visitDay)) return undefined
 
   const seed = Math.imul(visitDay + garden.animalId, 0x9e3779b1) ^ Math.floor(garden.hatchedAt / 1000)
-  const animalId = WILD_ANIMAL_IDS[(seed >>> 0) % WILD_ANIMAL_IDS.length]
+  const animalId = pickWildSpecies(garden, visitDay, (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) >>> 0) / 0x1_0000_0000)
   const hatchedAt = now - GARDEN_SPECIES[animalId][1] * GARDEN_DAY_MS
   const usedNames = getGardenResidents(garden).flatMap(({ pet }) => pet.name ? [pet.name] : [])
   const name = generateGardenName(usedNames, () => ((seed ^ (seed >>> 16)) >>> 0) / 0x1_0000_0000)

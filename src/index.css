@@ -462,6 +462,126 @@
   --animal-accent: oklch(0.58 0.07 70);
 }
 
+.animal-sprite-54 {
+  --animal-primary: oklch(0.66 0.09 55);
+  --animal-secondary: oklch(0.84 0.05 70);
+  --animal-accent: oklch(0.5 0.08 40);
+}
+
+.animal-sprite-55 {
+  --animal-primary: oklch(0.68 0.015 250);
+  --animal-secondary: oklch(0.92 0.01 250);
+  --animal-accent: oklch(0.48 0.02 250);
+}
+
+.animal-sprite-56 {
+  --animal-primary: oklch(0.96 0.01 95);
+  --animal-secondary: oklch(0.24 0.01 250);
+  --animal-accent: oklch(0.55 0.02 250);
+}
+
+.animal-sprite-57 {
+  --animal-primary: oklch(0.97 0.005 90);
+  --animal-secondary: oklch(0.85 0.01 90);
+  --animal-accent: oklch(0.4 0.01 250);
+}
+
+.animal-sprite-58 {
+  --animal-primary: oklch(0.62 0.04 310);
+  --animal-secondary: oklch(0.8 0.06 10);
+  --animal-accent: oklch(0.5 0.05 310);
+}
+
+.animal-sprite-59 {
+  --animal-primary: oklch(0.5 0.07 55);
+  --animal-secondary: oklch(0.83 0.06 70);
+  --animal-accent: oklch(0.4 0.06 45);
+}
+
+.animal-sprite-60 {
+  --animal-primary: oklch(0.97 0.02 95);
+  --animal-secondary: oklch(0.88 0.03 90);
+  --animal-accent: oklch(0.6 0.1 150);
+}
+
+.animal-sprite-61 {
+  --animal-primary: oklch(0.78 0.12 5);
+  --animal-secondary: oklch(0.68 0.16 5);
+  --animal-accent: oklch(0.6 0.18 0);
+}
+
+.animal-sprite-62 {
+  --animal-primary: oklch(0.6 0.22 28);
+  --animal-secondary: oklch(0.56 0.15 250);
+  --animal-accent: oklch(0.86 0.16 95);
+}
+
+.animal-sprite-63 {
+  --animal-primary: oklch(0.52 0.15 255);
+  --animal-secondary: oklch(0.58 0.13 165);
+  --animal-accent: oklch(0.82 0.15 85);
+}
+
+.animal-sprite-64 {
+  --animal-primary: oklch(0.6 0.02 240);
+  --animal-secondary: oklch(0.78 0.02 240);
+  --animal-accent: oklch(0.42 0.02 240);
+}
+
+.animal-sprite-65 {
+  --animal-primary: oklch(0.68 0.04 240);
+  --animal-secondary: oklch(0.9 0.02 240);
+  --animal-accent: oklch(0.55 0.04 240);
+}
+
+.animal-sprite-66 {
+  --animal-primary: oklch(0.8 0.1 320);
+  --animal-secondary: oklch(0.92 0.05 330);
+  --animal-accent: oklch(0.7 0.14 300);
+}
+
+.animal-sprite-67 {
+  --animal-primary: oklch(0.6 0.22 27);
+  --animal-secondary: oklch(0.22 0.01 250);
+  --animal-accent: oklch(0.97 0 0);
+}
+
+.animal-sprite-68 {
+  --animal-primary: oklch(0.36 0.04 40);
+  --animal-secondary: oklch(0.26 0.03 40);
+  --animal-accent: oklch(0.7 0.16 55);
+}
+
+.animal-sprite-69 {
+  --animal-primary: oklch(0.96 0.02 90);
+  --animal-secondary: oklch(0.3 0.02 60);
+  --animal-accent: oklch(0.8 0.03 80);
+}
+
+.animal-sprite-70 {
+  --animal-primary: oklch(0.92 0.03 80);
+  --animal-secondary: oklch(0.8 0.05 70);
+  --animal-accent: oklch(0.62 0.19 25);
+}
+
+.animal-sprite-71 {
+  --animal-primary: oklch(0.7 0.16 55);
+  --animal-secondary: oklch(0.96 0.02 90);
+  --animal-accent: oklch(0.55 0.14 45);
+}
+
+.animal-sprite-72 {
+  --animal-primary: oklch(0.66 0.015 250);
+  --animal-secondary: oklch(0.88 0.01 250);
+  --animal-accent: oklch(0.42 0.015 250);
+}
+
+.animal-sprite-73 {
+  --animal-primary: oklch(0.72 0.03 240);
+  --animal-secondary: oklch(0.9 0.01 240);
+  --animal-accent: oklch(0.5 0.03 240);
+}
+
 @keyframes daily-animal-run {
   from {
     left: -8rem;
