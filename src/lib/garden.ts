@@ -315,8 +315,8 @@ function pickWildSpecies(garden: PetGarden, visitDay: number, roll: number) {
   return index === -1 ? weights.length - 1 : index
 }
 
-export function getGardenVisitor(garden: PetGarden, now: number) {
-  const visitDay = Math.floor(now / GARDEN_DAY_MS)
+// The Garden's debug key passes an earlier day to bring that day's visitor back to the gate.
+export function getGardenVisitor(garden: PetGarden, now: number, visitDay = Math.floor(now / GARDEN_DAY_MS)) {
   if (garden.adopted?.some(pet => pet.visitDay === visitDay)) return undefined
 
   const seed = Math.imul(visitDay + garden.animalId, 0x9e3779b1) ^ Math.floor(garden.hatchedAt / 1000)
@@ -329,8 +329,8 @@ export function getGardenVisitor(garden: PetGarden, now: number) {
   return { ...pet, stats: getGardenPetStats(pet, garden.hatchedAt) }
 }
 
-export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: number): PetGarden | undefined {
-  const visitor = getGardenVisitor(garden, now)
+export function adoptGardenVisitor(garden: PetGarden, visitDay: number, now: number, gateDay?: number): PetGarden | undefined {
+  const visitor = getGardenVisitor(garden, now, gateDay)
   if (!visitor || visitor.visitDay !== visitDay) return undefined
 
   return {

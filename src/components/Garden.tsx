@@ -666,6 +666,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const panning = !tool || treat !== undefined || grabMode
   const [hint, setHint] = useState('')
   const [debug, setDebug] = useState(false)
+  const [debugVisitDay, setDebugVisitDay] = useState<number>()
   const [treated, setTreated] = useState<GardenTreated>()
   const scene = useRef<HTMLDivElement>(null)
   const [camera, setCamera] = useState({ left: 0, zoom: 1 })
@@ -701,10 +702,17 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
       const { target } = event
       if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return
       setDebug(true)
+      // Each press brings the next earlier day's visitor to the gate, skipping days already let in.
+      if (state?.kind !== 'pet') return
+      setDebugVisitDay(previous => {
+        let day = (previous ?? Math.floor(Date.now() / GARDEN_DAY_MS)) - 1
+        while (state.adopted?.some(pet => pet.visitDay === day)) day--
+        return day
+      })
     }
     window.addEventListener('keydown', enable)
     return () => window.removeEventListener('keydown', enable)
-  }, [])
+  }, [state])
   const [hatchProgress, setHatchProgress] = useState(0)
   const [warm, setWarm] = useState(false)
   const [warmEgg, setWarmEgg] = useState<string>()
@@ -757,7 +765,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const kind = state?.kind
   const animalId = state?.animalId
   const name = GARDEN_ANIMALS.find(animal => animal.id === animalId)?.name
-  const visitor = useMemo(() => state?.kind === 'pet' ? getGardenVisitor(state, now) : undefined, [state, now])
+  const visitor = useMemo(() => state?.kind === 'pet' ? getGardenVisitor(state, now, debugVisitDay) : undefined, [state, now, debugVisitDay])
   const visitorName = GARDEN_ANIMALS.find(animal => animal.id === visitor?.animalId)?.name
   const pets = useMemo(() => state?.kind === 'pet' ? getGardenResidents(state) : [], [state])
   const unnamed = pets.find(({ pet }) => !pet.name)
@@ -1013,7 +1021,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   function admitVisitor() {
     if (state?.kind !== 'pet' || !visitor) return
     const admittedAt = Date.now()
-    const next = adoptGardenVisitor(state, visitor.visitDay, admittedAt)
+    const next = adoptGardenVisitor(state, visitor.visitDay, admittedAt, debugVisitDay)
     setNow(admittedAt)
     if (!next) return
     setAdmittedPet(String(visitor.visitDay))
