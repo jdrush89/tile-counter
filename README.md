@@ -43,7 +43,7 @@ With no tool selected, drag the Garden left or right to explore the meadow, foun
 
 Animals grow from baby to juvenile to adult on species-specific schedules measured from hatching, even when the app is closed. Garden pets are separate from tile animals and unlocks. Guests save on their device; signed-in gardens sync alongside tallies. If two devices raise different animals before syncing, choose which garden to keep.
 
-After your starter hatches, a wild juvenile waits outside the left gate each day. Visitors are real animals small enough to wait by the gate, and a species already living in your Garden is a tenth as likely to visit as one you don't have yet. The visitor stays the same all day, even if you release an animal or an egg hatches. Select **Let in** to adopt it alongside your other animals. Each visitor can be adopted once, and adopted animals grow to adulthood in the Garden.
+After your starter hatches, a wild juvenile waits outside the left gate each day. Any animal can visit, from dogs to dragons, and a species already living in your Garden is a tenth as likely to visit as one you don't have yet. The visitor stays the same all day, even if you release an animal or an egg hatches. Select **Let in** to adopt it alongside your other animals. Each visitor can be adopted once, and adopted animals grow to adulthood in the Garden.
 
 Name your hatchling after its egg hatches. Wild visitors arrive with generated names that don't repeat within your Garden. Hover over an animal, focus it with the keyboard, or tap it to see its name.
 Each animal also has a saved gender, shown beside its name when you inspect it.

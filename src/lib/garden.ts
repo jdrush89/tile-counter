@@ -300,24 +300,19 @@ export function hatchGardenBroods(garden: GardenState | undefined, now: number) 
   }) }
 }
 
-// Real animals that fit comfortably in the space outside a gate.
-const WILD_ANIMAL_IDS = [
-  0, 1, 2, 3, 4, 7, 12, 17, 21, 22, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 46, 48, 49, 50, 52, 53,
-  54, 55, 56, 59, 60, 61, 62, 63, 64, 67, 68, 69, 70, 72,
-] as const
 // A species that already lives in the Garden is this much less likely to visit.
 const RESIDENT_SPECIES_WEIGHT = 0.1
 
-// Uses the Garden as it was when the day began, so the visitor stays the same all day.
+// Any species can visit. Uses the Garden as it was when the day began, so the visitor stays the same all day.
 function pickWildSpecies(garden: PetGarden, visitDay: number, roll: number) {
   const dayStart = visitDay * GARDEN_DAY_MS
   const resident = new Set(getEveryGardenPet(garden)
     .filter(({ id, pet }) => (id === 'starter' || pet.hatchedAt < dayStart) && (pet.releasedAt ?? Infinity) >= dayStart)
     .map(({ pet }) => pet.animalId))
-  const weights = WILD_ANIMAL_IDS.map(id => resident.has(id) ? RESIDENT_SPECIES_WEIGHT : 1)
+  const weights = GARDEN_SPECIES.map((_, id) => resident.has(id) ? RESIDENT_SPECIES_WEIGHT : 1)
   let target = roll * weights.reduce((sum, weight) => sum + weight, 0)
   const index = weights.findIndex(weight => (target -= weight) < 0)
-  return WILD_ANIMAL_IDS[index === -1 ? WILD_ANIMAL_IDS.length - 1 : index]
+  return index === -1 ? weights.length - 1 : index
 }
 
 export function getGardenVisitor(garden: PetGarden, now: number) {
