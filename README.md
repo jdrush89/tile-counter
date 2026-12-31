@@ -77,7 +77,7 @@ The Garden also dresses up for holidays, using your device's local date. Each se
 | Holiday | Dates | Scenery | Shop specials |
 | --- | --- | --- | --- |
 | Christmas | Dec 1–30 | Snow-covered ground and trees, falling snow, a decorated Christmas tree with presents | Inflatable reindeer, giant candy cane, snowman |
-| New Year's | Dec 31 – Jan 2 | Fireworks, confetti, a Happy New Year banner, a Times Square-style ball that drops at midnight Eastern time | Giant clock, party balloons |
+| New Year's | Dec 31 – Jan 2 | Fireworks, confetti, a Happy New Year banner, an enormous Times Square-style ball that drops at midnight Eastern time | Giant clock, party balloons |
 | Valentine's Day | Feb 7–15 | Rising hearts, a rose heart topiary | Giant teddy bear, heart balloons |
 | St. Patrick's Day | Mar 10–17 | Falling shamrocks, a rainbow, greener grass | Pot of gold, giant clover |
 | Easter | The week before Easter Sunday to the day after | Falling petals, pastel eggs hidden in the grass | Easter basket, egg tree |
@@ -85,7 +85,7 @@ The Garden also dresses up for holidays, using your device's local date. Each se
 | Halloween | Oct 15 – Nov 1 | Bats, a purple sky and orange moon, glowing jack-o'-lanterns | Witch's cauldron, inflatable ghost |
 | Thanksgiving | The week before the fourth Thursday of November to the Sunday after | Falling leaves, autumn trees, a scarecrow | Giant turkey, cornucopia |
 
-On New Year's Eve the ball stands on a tall mast near the gate, with the coming year in dark numerals at its foot. It slides down over the last minute before midnight Eastern Standard Time (wherever you are), counting down the final ten seconds, and the numerals light up when it lands. It stays down until the season ends.
+On New Year's Eve an enormous crystal ball tops a lattice tower in the middle of the Garden, behind the park bench, with the coming year in dark numerals beneath it. It slides down over the last minute before midnight Eastern Standard Time (wherever you are), counting down the final ten seconds on its face, and the numerals light up when it lands. It stays down until the season ends.
 
 Holiday pieces are bought once like other decorations and stand behind any furniture they share a spot with. They are only out during their own season and are packed away the rest of the year, then come back the next time it rolls around. In debug mode (press the secret n key) a **Holiday** menu under the action bar lets you preview any holiday, or none, along with its shop shelf.
 

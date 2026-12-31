@@ -17,7 +17,7 @@ import { getHistoryDateKey } from '@/lib/history'
 import { abilities, findGardenMates, giveTreat, isTreat, petKey, SHOP, STAT_LABELS, TREATS, TREAT_BONUS, TREAT_MS, type Competition, type GameAction, type GardenProgress, type Training, type Treat } from '@/lib/garden-game'
 import { CompetitionView } from './GardenCompetition'
 import { GardenAwards, GardenMenu, TreatIcon } from './GardenGames'
-import { HolidayBackdrop, HolidayScenery, HolidaySky, HolidayWeather } from './GardenHoliday'
+import { HolidayBackdrop, HolidayScenery, HolidaySky, HolidayWeather, NewYearBall } from './GardenHoliday'
 import { GardenWeather, SnowDefs, WeatherSky } from './GardenWeather'
 import { ContestView } from './GardenContest'
 import { ShopView } from './GardenShop'
@@ -225,6 +225,7 @@ function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean
         <path d="M0 100V58q20-26 50-8 22-38 58-19 38-42 71 3 35-12 63 22 38-14 66 14 32-19 66-3 29-19 62 1 32-32 73-16 26-35 61-19 39-41 74 1 38-17 63 14 41-15 67 21 15-12 26-11v42Z" />
         <path className="garden-grass" d="M121 98l-5-7m5 7 3-10m77 10 6-7m100 7-4-9m4 9 6-6m173 6 5-7m119 7-5-8m5 8 7-6m68 6 5-10" />
       </svg>
+      {holiday === 'newyear' && <NewYearBall />}
       <div className="garden-ground">
         {/* One strip per screen width, so the plants don't stretch across the whole garden. */}
         {Array.from({ length: Math.ceil(GARDEN_WIDTH) }, (_, index) => (

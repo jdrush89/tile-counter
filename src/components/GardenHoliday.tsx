@@ -282,28 +282,30 @@ function Scatter({ holiday }: { holiday: 'easter' | 'july4' }) {
   </div>
 }
 
-// The ball's crystal facets: a triangular lattice clipped to the ball, with lights at some of its corners.
-const BALL_Y = 64
-const BALL_R = 30
-const BALL_FALL = 200
-const FACET = 8
+// An enormous ball on a lattice tower in the middle of the Garden, like the one in Times Square. Units are the
+// tower's viewBox: the ball's crystal facets are a triangular lattice clipped to the ball, with lights at some corners.
+const CX = 110
+const BALL_Y = 94
+const BALL_R = 70
+const BALL_FALL = 202
+const FACET = 18
 const FACET_H = FACET * Math.sqrt(3) / 2
 const BALL_FACETS = [
-  ...Array.from({ length: 11 }, (_, row) => `M28 ${dp(BALL_Y + (row - 5) * FACET_H)}H92`),
+  ...Array.from({ length: 11 }, (_, row) => `M${CX - 80} ${dp(BALL_Y + (row - 5) * FACET_H)}H${CX + 80}`),
   ...Array.from({ length: 15 }, (_, step) => {
-    const x = 60 + (step - 7) * FACET
-    return `M${dp(x - 20)} ${BALL_Y + 35}L${dp(x + 20)} ${BALL_Y - 35}M${dp(x + 20)} ${BALL_Y + 35}L${dp(x - 20)} ${BALL_Y - 35}`
+    const x = CX + (step - 7) * FACET
+    return `M${dp(x - 47)} ${BALL_Y + 81}L${dp(x + 47)} ${BALL_Y - 81}M${dp(x + 47)} ${BALL_Y + 81}L${dp(x - 47)} ${BALL_Y - 81}`
   }),
 ].join('')
-const BALL_LIGHTS = Array.from({ length: 7 }, (_, row) => Array.from({ length: 8 }, (_, column) => ({
-  x: dp(60 + (column - 3.5 + (row % 2) * 0.5) * FACET), y: dp(BALL_Y + (row - 3) * FACET_H),
-}))).flat().filter(({ x, y }) => Math.hypot(x - 60, y - BALL_Y) < BALL_R - 4)
+const BALL_LIGHTS = Array.from({ length: 9 }, (_, row) => Array.from({ length: 10 }, (_, column) => ({
+  x: dp(CX + (column - 4.5 + (row % 2) * 0.5) * FACET), y: dp(BALL_Y + (row - 4) * FACET_H),
+}))).flat().filter(({ x, y }) => Math.hypot(x - CX, y - BALL_Y) < BALL_R - 7)
 const BALL_COLORS = ['#ffd447', '#ff7aa8', '#4aa8ff', '#b48cff', '#7be2a0', '#ffffff']
-const MAST_BRACES = Array.from({ length: 32 }, (_, step) => `${step % 2 ? 'L56' : 'L64'} ${40 + (step + 1) * 10}`).join('')
+const MAST_BRACES = Array.from({ length: 28 }, (_, step) => `${step % 2 ? 'L103' : 'L117'} ${30 + (step + 1) * 12}`).join('')
 
-// A ball on a tall mast like the one in Times Square. It slides down over the last minute before midnight
-// Eastern time, counting down the final ten seconds, then the year at its foot lights up.
-function BallDrop() {
+// The ball slides down over the last minute before midnight Eastern time, counting down the final ten seconds on its
+// face, then the year beneath it lights up.
+export function NewYearBall() {
   const id = useId()
   const [now, setNow] = useState(Date.now)
   const { year, midnight, progress } = ballDrop(now)
@@ -321,39 +323,40 @@ function BallDrop() {
   const seconds = Math.ceil((midnight - now) / 1000)
   const dropped = progress === 1
   const cheering = dropped && now - midnight < 60_000
-  return <div className="garden-ball-drop" data-dropped={dropped}>
-    {!dropped && progress > 0 && seconds <= 10 && <b key={seconds} className="garden-ball-callout">{seconds}</b>}
-    {cheering && <b className="garden-ball-callout garden-ball-cheer">Happy New Year!</b>}
-    <svg viewBox="0 0 120 360" strokeLinecap="round" strokeLinejoin="round">
+  return <div className="garden-ball-drop" data-dropped={dropped} aria-hidden="true">
+    {cheering && <b className="garden-ball-cheer">Happy New Year!</b>}
+    <svg viewBox="0 0 220 560" strokeLinecap="round" strokeLinejoin="round">
       <defs>
         <radialGradient id={`${id}-glass`} cx=".38" cy=".32" r=".78">
           <stop offset="0" stopColor="#ffffff" /><stop offset=".35" stopColor="#dcefff" /><stop offset=".75" stopColor="#93b4f0" /><stop offset="1" stopColor="#5f6fd0" />
         </radialGradient>
-        <clipPath id={`${id}-ball`}><circle cx="60" cy={BALL_Y} r={BALL_R} /></clipPath>
+        <clipPath id={`${id}-ball`}><circle cx={CX} cy={BALL_Y} r={BALL_R} /></clipPath>
       </defs>
-      <g className="garden-ball-mast">
-        <path d="M56 34V360M64 34V360" strokeWidth="2.4" fill="none" />
-        <path d={`M56 40${MAST_BRACES}`} strokeWidth="1.1" fill="none" />
-        <path d="M60 34V14M50 34h20" strokeWidth="2.4" />
+      <g className="garden-ball-mast" fill="none">
+        <path d="M103 24V370M117 24V370M110 24V10M98 24h24" strokeWidth="3.5" />
+        <path d={`M103 30${MAST_BRACES}`} strokeWidth="1.6" />
+        <path d="M96 424L52 560M124 424L168 560" strokeWidth="6" />
+        <path d="M81 470H139M67 515H153M96 424L139 470M124 424L81 470M81 470L153 515M139 470L67 515M67 515L168 560M153 515L52 560" strokeWidth="2.2" />
       </g>
-      <circle className="garden-ball-beacon" cx="60" cy="11" r="3.2" />
+      <circle className="garden-ball-beacon" cx={CX} cy="7" r="4" />
       <g className="garden-ball-sign">
-        <path d="M18 344v16M102 344v16" strokeWidth="4" />
-        <rect x="4" y="298" width="112" height="48" rx="4" />
-        <text x="60" y="337" textAnchor="middle" fontSize="40" fontWeight="900" letterSpacing="1">{year}</text>
+        <rect x="6" y="370" width="208" height="54" rx="5" />
+        <text x={CX} y="414" textAnchor="middle" fontSize="52" fontWeight="900" letterSpacing="1.5">{year}</text>
       </g>
       <g className="garden-ball" style={vars({ translate: `0 ${dp(progress * BALL_FALL)}px` })}>
         {cheering && <g className="garden-ball-burst">
-          {Array.from({ length: 12 }, (_, ray) => <path key={ray} transform={`rotate(${ray * 30} 60 ${BALL_Y})`} d={`M60 ${BALL_Y - BALL_R - 6}V${BALL_Y - BALL_R - 18}`} />)}
+          {Array.from({ length: 12 }, (_, ray) => <path key={ray} transform={`rotate(${ray * 30} ${CX} ${BALL_Y})`} d={`M${CX} ${BALL_Y - BALL_R - 10}V${BALL_Y - BALL_R - 34}`} />)}
         </g>}
-        <circle cx="60" cy={BALL_Y} r={BALL_R} fill={`url(#${id}-glass)`} />
+        <circle cx={CX} cy={BALL_Y} r={BALL_R} fill={`url(#${id}-glass)`} />
         <g clipPath={`url(#${id}-ball)`}>
           <path className="garden-ball-facets" d={BALL_FACETS} />
-          {BALL_LIGHTS.map(({ x, y }, index) => <circle key={`${x}-${y}`} className="garden-ball-light" cx={x} cy={y} r="2"
+          {BALL_LIGHTS.map(({ x, y }, index) => <circle key={`${x}-${y}`} className="garden-ball-light" cx={x} cy={y} r="4"
             style={vars({ '--color': BALL_COLORS[index % BALL_COLORS.length], '--delay': `${dp(-rnd(index, 21) * 2.4)}s` })} />)}
-          <ellipse cx="49" cy={BALL_Y - 12} rx="11" ry="6" fill="#fff" opacity=".55" transform={`rotate(-30 49 ${BALL_Y - 12})`} />
+          <ellipse cx={CX - 24} cy={BALL_Y - 32} rx="26" ry="14" fill="#fff" opacity=".55" transform={`rotate(-30 ${CX - 24} ${BALL_Y - 32})`} />
         </g>
-        <circle cx="60" cy={BALL_Y} r={BALL_R} fill="none" stroke="#4b58b0" strokeWidth="1.2" />
+        <circle cx={CX} cy={BALL_Y} r={BALL_R} fill="none" stroke="#4b58b0" strokeWidth="2.5" />
+        {!dropped && progress > 0 && seconds <= 10 && <text key={seconds} className="garden-ball-count" x={CX} y={BALL_Y + 23}
+          textAnchor="middle" fontSize="66" fontWeight="900">{seconds}</text>}
       </g>
     </svg>
   </div>
@@ -374,6 +377,5 @@ export const HolidayScenery = memo(function HolidayScenery({ holiday, trees }: {
   return <>
     <Lights holiday={holiday} trees={trees} />
     {CENTERPIECE[holiday]}
-    {holiday === 'newyear' && <BallDrop />}
   </>
 })
