@@ -1,5 +1,5 @@
-import { memo, useId, type CSSProperties, type ReactNode } from 'react'
-import type { Holiday } from '@/lib/garden-holiday'
+import { memo, useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { BALL_DROP_MS, ballDrop, type Holiday } from '@/lib/garden-holiday'
 import { Glow } from './GardenFurniture'
 import './GardenHoliday.css'
 
@@ -282,6 +282,83 @@ function Scatter({ holiday }: { holiday: 'easter' | 'july4' }) {
   </div>
 }
 
+// The ball's crystal facets: a triangular lattice clipped to the ball, with lights at some of its corners.
+const BALL_Y = 64
+const BALL_R = 30
+const BALL_FALL = 200
+const FACET = 8
+const FACET_H = FACET * Math.sqrt(3) / 2
+const BALL_FACETS = [
+  ...Array.from({ length: 11 }, (_, row) => `M28 ${dp(BALL_Y + (row - 5) * FACET_H)}H92`),
+  ...Array.from({ length: 15 }, (_, step) => {
+    const x = 60 + (step - 7) * FACET
+    return `M${dp(x - 20)} ${BALL_Y + 35}L${dp(x + 20)} ${BALL_Y - 35}M${dp(x + 20)} ${BALL_Y + 35}L${dp(x - 20)} ${BALL_Y - 35}`
+  }),
+].join('')
+const BALL_LIGHTS = Array.from({ length: 7 }, (_, row) => Array.from({ length: 8 }, (_, column) => ({
+  x: dp(60 + (column - 3.5 + (row % 2) * 0.5) * FACET), y: dp(BALL_Y + (row - 3) * FACET_H),
+}))).flat().filter(({ x, y }) => Math.hypot(x - 60, y - BALL_Y) < BALL_R - 4)
+const BALL_COLORS = ['#ffd447', '#ff7aa8', '#4aa8ff', '#b48cff', '#7be2a0', '#ffffff']
+const MAST_BRACES = Array.from({ length: 32 }, (_, step) => `${step % 2 ? 'L56' : 'L64'} ${40 + (step + 1) * 10}`).join('')
+
+// A ball on a tall mast like the one in Times Square. It slides down over the last minute before midnight
+// Eastern time, counting down the final ten seconds, then the year at its foot lights up.
+function BallDrop() {
+  const id = useId()
+  const [now, setNow] = useState(Date.now)
+  const { year, midnight, progress } = ballDrop(now)
+  useEffect(() => {
+    if (progress === 1) return
+    const wait = midnight - BALL_DROP_MS - Date.now()
+    if (wait > 0) {
+      // Checks in every minute, since timers can oversleep while the device does.
+      const timer = window.setTimeout(() => setNow(Date.now()), Math.min(wait, 60_000))
+      return () => window.clearTimeout(timer)
+    }
+    const frame = requestAnimationFrame(() => setNow(Date.now()))
+    return () => cancelAnimationFrame(frame)
+  }, [now, midnight, progress])
+  const seconds = Math.ceil((midnight - now) / 1000)
+  const dropped = progress === 1
+  const cheering = dropped && now - midnight < 60_000
+  return <div className="garden-ball-drop" data-dropped={dropped}>
+    {!dropped && progress > 0 && seconds <= 10 && <b key={seconds} className="garden-ball-callout">{seconds}</b>}
+    {cheering && <b className="garden-ball-callout garden-ball-cheer">Happy New Year!</b>}
+    <svg viewBox="0 0 120 360" strokeLinecap="round" strokeLinejoin="round">
+      <defs>
+        <radialGradient id={`${id}-glass`} cx=".38" cy=".32" r=".78">
+          <stop offset="0" stopColor="#ffffff" /><stop offset=".35" stopColor="#dcefff" /><stop offset=".75" stopColor="#93b4f0" /><stop offset="1" stopColor="#5f6fd0" />
+        </radialGradient>
+        <clipPath id={`${id}-ball`}><circle cx="60" cy={BALL_Y} r={BALL_R} /></clipPath>
+      </defs>
+      <g className="garden-ball-mast">
+        <path d="M56 34V360M64 34V360" strokeWidth="2.4" fill="none" />
+        <path d={`M56 40${MAST_BRACES}`} strokeWidth="1.1" fill="none" />
+        <path d="M60 34V14M50 34h20" strokeWidth="2.4" />
+      </g>
+      <circle className="garden-ball-beacon" cx="60" cy="11" r="3.2" />
+      <g className="garden-ball-sign">
+        <path d="M18 344v16M102 344v16" strokeWidth="4" />
+        <rect x="4" y="298" width="112" height="48" rx="4" />
+        <text x="60" y="337" textAnchor="middle" fontSize="40" fontWeight="900" letterSpacing="1">{year}</text>
+      </g>
+      <g className="garden-ball" style={vars({ translate: `0 ${dp(progress * BALL_FALL)}px` })}>
+        {cheering && <g className="garden-ball-burst">
+          {Array.from({ length: 12 }, (_, ray) => <path key={ray} transform={`rotate(${ray * 30} 60 ${BALL_Y})`} d={`M60 ${BALL_Y - BALL_R - 6}V${BALL_Y - BALL_R - 18}`} />)}
+        </g>}
+        <circle cx="60" cy={BALL_Y} r={BALL_R} fill={`url(#${id}-glass)`} />
+        <g clipPath={`url(#${id}-ball)`}>
+          <path className="garden-ball-facets" d={BALL_FACETS} />
+          {BALL_LIGHTS.map(({ x, y }, index) => <circle key={`${x}-${y}`} className="garden-ball-light" cx={x} cy={y} r="2"
+            style={vars({ '--color': BALL_COLORS[index % BALL_COLORS.length], '--delay': `${dp(-rnd(index, 21) * 2.4)}s` })} />)}
+          <ellipse cx="49" cy={BALL_Y - 12} rx="11" ry="6" fill="#fff" opacity=".55" transform={`rotate(-30 49 ${BALL_Y - 12})`} />
+        </g>
+        <circle cx="60" cy={BALL_Y} r={BALL_R} fill="none" stroke="#4b58b0" strokeWidth="1.2" />
+      </g>
+    </svg>
+  </div>
+}
+
 const CENTERPIECE: Partial<Record<Holiday, ReactNode>> = {
   christmas: <div className="garden-holiday-piece garden-holiday-tree"><Tree /></div>,
   halloween: <div className="garden-holiday-piece garden-holiday-pumpkins"><Pumpkins /></div>,
@@ -297,5 +374,6 @@ export const HolidayScenery = memo(function HolidayScenery({ holiday, trees }: {
   return <>
     <Lights holiday={holiday} trees={trees} />
     {CENTERPIECE[holiday]}
+    {holiday === 'newyear' && <BallDrop />}
   </>
 })

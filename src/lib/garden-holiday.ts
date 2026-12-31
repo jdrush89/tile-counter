@@ -73,6 +73,18 @@ export function holidayForDate(key: string): Holiday | undefined {
   if (on(12, 1, 12, 30)) return 'christmas'
 }
 
+export const BALL_DROP_MS = 60_000
+
+// Like the ball in Times Square, the New Year's ball slides down its pole over the last minute before midnight
+// Eastern Standard Time, whatever the device's time zone. Gives the year it brings in, when that midnight is, and
+// how far down the ball is, from 0 at the top to 1 at the bottom.
+export function ballDrop(now: number) {
+  const eastern = new Date(now - 5 * 3_600_000)
+  const year = eastern.getUTCFullYear() + (eastern.getUTCMonth() >= 6 ? 1 : 0)
+  const midnight = Date.UTC(year, 0, 1, 5)
+  return { year, midnight, progress: Math.min(1, Math.max(0, 1 - (midnight - now) / BALL_DROP_MS)) }
+}
+
 export function holidayOfItem(item: string): Holiday | undefined {
   return HOLIDAYS.find(holiday => (HOLIDAY_ITEMS[holiday] as readonly string[]).includes(item))
 }

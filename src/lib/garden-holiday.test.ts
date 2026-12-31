@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HOLIDAYS, HOLIDAY_ITEMS, HOLIDAY_STOCK, holidayForDate, holidayOfItem } from './garden-holiday.ts'
+import { ballDrop, HOLIDAYS, HOLIDAY_ITEMS, HOLIDAY_STOCK, holidayForDate, holidayOfItem } from './garden-holiday.ts'
 
 test('each season starts and ends on its own dates', () => {
   const cases: [string, string | undefined][] = [
@@ -40,4 +40,13 @@ test('every shop piece belongs to exactly one holiday', () => {
   assert.equal(new Set(HOLIDAY_STOCK).size, HOLIDAY_STOCK.length)
   for (const holiday of HOLIDAYS) for (const item of HOLIDAY_ITEMS[holiday]) assert.equal(holidayOfItem(item), holiday)
   assert.equal(holidayOfItem('sofa'), undefined)
+})
+
+test('the New Year\'s ball drops over the last minute before midnight Eastern time and stays down', () => {
+  const at = (iso: string) => ballDrop(Date.parse(iso))
+  assert.deepEqual(at('2026-12-31T19:34:00Z'), { year: 2027, midnight: Date.parse('2027-01-01T05:00:00Z'), progress: 0 })
+  assert.equal(at('2027-01-01T04:59:00Z').progress, 0)
+  assert.equal(at('2027-01-01T04:59:30Z').progress, 0.5)
+  assert.equal(at('2027-01-01T05:00:00Z').progress, 1)
+  assert.deepEqual(at('2027-01-02T23:00:00Z'), { year: 2027, midnight: Date.parse('2027-01-01T05:00:00Z'), progress: 1 })
 })
