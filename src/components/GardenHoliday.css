@@ -226,62 +226,70 @@
   .garden-bulbs, .garden-twinkle, .garden-sparkle path, .garden-bubbles circle, .garden-steam { animation: none; }
 }
 
-/* New Year's ball, standing on the grass between the gnome and the toadstool. */
+/* New Year's ball: an enormous tower in the middle of the Garden, in front of the hills and behind everything else. */
 .garden-ball-drop {
   position: absolute;
   bottom: var(--garden-ground-height);
-  left: 30cqw;
-  width: clamp(4rem, min(10cqw, 15cqh), 10rem);
+  left: calc(var(--garden-width) * 50cqw);
+  width: min(27.5cqh, 50cqw);
   translate: -50% 0;
   pointer-events: none;
 }
 .garden-ball-drop svg { display: block; width: 100%; height: auto; overflow: visible; }
-.garden-ball-mast { stroke: #8d96a6; fill: #8d96a6; }
-.garden-scene[data-time="night"] .garden-ball-mast { stroke: #6d7586; fill: #6d7586; }
+.garden-ball-mast { stroke: #8d96a6; }
+.garden-scene[data-time="night"] .garden-ball-mast { stroke: #6d7586; }
 .garden-ball-beacon { fill: #ff4b4b; animation: garden-beacon 1.6s steps(1) infinite; }
 @keyframes garden-beacon { 50% { fill: #7a2424; } }
-.garden-ball-sign rect { fill: #2b303b; stroke: #8d96a6; stroke-width: 2; }
-.garden-ball-sign path { stroke: #8d96a6; }
-.garden-ball-sign text { font-family: system-ui, sans-serif; fill: #565e70; stroke: #1f2430; stroke-width: 1.2; transition: fill 0.4s ease; }
+.garden-ball-sign rect { fill: #2b303b; stroke: #8d96a6; stroke-width: 3; }
+.garden-ball-sign text { font-family: system-ui, sans-serif; fill: #565e70; stroke: #1f2430; stroke-width: 1.6; transition: fill 0.4s ease; }
 .garden-ball-drop[data-dropped="true"] .garden-ball-sign text {
   fill: #ffe46b;
   stroke: #fff6c4;
-  filter: drop-shadow(0 0 3px #ffd447) drop-shadow(0 0 6px #ffb02e);
+  filter: drop-shadow(0 0 4px #ffd447) drop-shadow(0 0 9px #ffb02e);
   animation: garden-numerals 1.2s ease-in-out infinite alternate;
 }
 @keyframes garden-numerals { to { fill: #fff3b0; } }
-.garden-ball { filter: drop-shadow(0 0 4px #ffffffaa); }
-.garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-ball { filter: drop-shadow(0 0 5px #ffffff) drop-shadow(0 0 12px #9fb8ff); }
-.garden-ball-facets { fill: none; stroke: #ffffff; stroke-width: 0.6; opacity: 0.6; }
+.garden-ball { filter: drop-shadow(0 0 6px #ffffffaa); }
+.garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-ball { filter: drop-shadow(0 0 8px #ffffff) drop-shadow(0 0 22px #9fb8ff); }
+.garden-ball-facets { fill: none; stroke: #ffffff; stroke-width: 1.1; opacity: 0.6; }
 .garden-ball-light { fill: var(--color); animation: garden-ball-twinkle 2.4s ease-in-out var(--delay) infinite; }
 @keyframes garden-ball-twinkle {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.2; }
 }
-.garden-ball-burst path { stroke: #ffd447; stroke-width: 2.5; animation: garden-ball-burst 1.4s ease-out 3 forwards; transform-box: view-box; }
+.garden-ball-burst path { stroke: #ffd447; stroke-width: 5; animation: garden-ball-burst 1.4s ease-out 3 forwards; }
 @keyframes garden-ball-burst {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-.garden-ball-callout {
+.garden-ball-count {
+  font-family: system-ui, sans-serif;
+  fill: #fff;
+  stroke: #2a2f7a;
+  stroke-width: 5;
+  paint-order: stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: garden-ball-tick 1s ease-out both;
+}
+@keyframes garden-ball-tick {
+  from { scale: 1.6; opacity: 0; }
+  25% { scale: 1; opacity: 1; }
+  to { scale: 0.92; opacity: 0.85; }
+}
+.garden-ball-cheer {
   position: absolute;
-  bottom: calc(100% + 0.4rem);
+  top: 17%;
   left: 50%;
   translate: -50% 0;
-  font-size: clamp(1.6rem, 4cqw, 3.2rem);
+  font-size: clamp(1.3rem, 5cqh, 3.2rem);
   font-weight: 900;
   line-height: 1;
   white-space: nowrap;
   color: #ffd447;
   -webkit-text-stroke: 1px #7a4a00;
-  text-shadow: 0 0 8px #fff7, 0 2px 0 #7a4a00;
-  animation: garden-ball-tick 1s ease-out both;
-}
-.garden-ball-cheer { font-size: clamp(1.1rem, 2.6cqw, 2.2rem); animation: garden-ball-cheer 12s ease-out forwards; }
-@keyframes garden-ball-tick {
-  from { scale: 1.6; opacity: 0; }
-  25% { scale: 1; opacity: 1; }
-  to { scale: 0.9; opacity: 0.85; }
+  text-shadow: 0 0 10px #fff8, 0 2px 0 #7a4a00;
+  animation: garden-ball-cheer 12s ease-out forwards;
 }
 @keyframes garden-ball-cheer {
   from { scale: 0.4; opacity: 0; }
@@ -289,6 +297,6 @@
   to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .garden-ball-beacon, .garden-ball-light, .garden-ball-callout, .garden-ball-burst path,
+  .garden-ball-beacon, .garden-ball-light, .garden-ball-count, .garden-ball-cheer, .garden-ball-burst path,
   .garden-ball-drop[data-dropped="true"] .garden-ball-sign text { animation: none; }
 }
