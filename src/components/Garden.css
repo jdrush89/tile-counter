@@ -125,8 +125,12 @@
 
 .garden-scene {
   --garden-ground-height: max(20cqh, 7.5rem);
-  --garden-outside-width: clamp(3.2rem, 13cqw, 10rem);
   --garden-gate-width: clamp(0.7rem, 2cqw, 1.5rem);
+  /* Extra room outside the gate, so even the widest visitor waits at the same size it walks at inside, clear of the arch.
+     It opens once visitors can come, and everything inside the gate moves right by it. */
+  --garden-gate-room: max(0px, min(calc(var(--garden-widest-visitor, 0px) * 1.15 + 0.65rem), 36cqw, 33cqh)
+    + var(--garden-gate-width) * 1.4 + 0.5rem - clamp(3.2rem, 13cqw, 10rem));
+  --garden-outside-width: calc(clamp(3.2rem, 13cqw, 10rem) + var(--garden-gate-room));
   --garden-walk-edge: calc(var(--garden-outside-width) + var(--garden-gate-width) + 0.25rem);
   --garden-walk-end: max(0.5rem, env(safe-area-inset-right));
   --garden-pond-width: clamp(12rem, 44cqw, 34rem);
@@ -154,7 +158,7 @@
   --garden-pipe-width: clamp(15rem, 50cqw, 52rem);
   --garden-pipe-right: calc(5rem - var(--garden-pipe-width) * 0.075);
   --garden-park-width: calc(var(--garden-pipe-right) + var(--garden-pipe-width) * 1.1 + 7rem);
-  --garden-lake-width: calc(var(--garden-width) * 100cqw - 344cqw - var(--garden-park-width));
+  --garden-lake-width: calc(var(--garden-width) * 100cqw - 344cqw - var(--garden-gate-room) - var(--garden-park-width));
   position: absolute;
   inset: 0 auto 0 0;
   transform-origin: 0 calc(100% - var(--garden-ground-height));
@@ -257,7 +261,7 @@
   bottom: var(--garden-ground-height);
 }
 .garden-fountain {
-  left: 122cqw;
+  left: calc(122cqw + var(--garden-gate-room));
   width: clamp(14rem, 22cqw, 22rem);
   translate: -50% 0;
 }
@@ -271,7 +275,7 @@
 .garden-pond, .garden-pond-water {
   position: absolute;
   top: calc(100% - var(--garden-ground-height));
-  left: 176cqw;
+  left: calc(176cqw + var(--garden-gate-room));
   width: var(--garden-pond-width);
   height: var(--garden-pond-depth);
   translate: -50% 0;
@@ -284,7 +288,7 @@
 .garden-lake, .garden-lake-water {
   position: absolute;
   top: calc(100% - var(--garden-ground-height));
-  left: 342cqw;
+  left: calc(342cqw + var(--garden-gate-room));
   width: var(--garden-lake-width);
   height: var(--garden-lake-depth);
   overflow: visible;
@@ -305,15 +309,15 @@
   width: auto;
   translate: -50% 0;
 }
-.garden-reeds-pond-left { left: calc(176cqw - var(--garden-pond-width) * 0.47); }
-.garden-reeds-pond-right { left: calc(176cqw + var(--garden-pond-width) * 0.47); }
-.garden-reeds-lake { left: calc(342cqw + 1.5cqw); }
-.garden-reeds-lake-right { left: calc(342cqw + var(--garden-lake-width) - 1.5cqw); }
+.garden-reeds-pond-left { left: calc(176cqw + var(--garden-gate-room) - var(--garden-pond-width) * 0.47); }
+.garden-reeds-pond-right { left: calc(176cqw + var(--garden-gate-room) + var(--garden-pond-width) * 0.47); }
+.garden-reeds-lake { left: calc(342cqw + var(--garden-gate-room) + 1.5cqw); }
+.garden-reeds-lake-right { left: calc(342cqw + var(--garden-gate-room) + var(--garden-lake-width) - 1.5cqw); }
 .garden-reed-stem { fill: none; stroke: oklch(0.5 0.12 135); stroke-width: 3; stroke-linecap: round; }
 .garden-reed-head { fill: #75482e; }
 .garden-park-bench {
   position: absolute;
-  left: 222cqw;
+  left: calc(222cqw + var(--garden-gate-room));
   bottom: var(--garden-ground-height);
   width: clamp(7rem, 17cqw, 14rem);
   translate: -50% 0;
@@ -328,7 +332,7 @@
 .garden-fountain-spray { stroke: #59badd; stroke-dasharray: 6 3; animation: garden-fountain-flow 700ms linear infinite; }
 @keyframes garden-fountain-flow { to { stroke-dashoffset: -9; } }
 .garden-forest {
-  left: 246cqw;
+  left: calc(246cqw + var(--garden-gate-room));
   width: 86.5cqw;
   height: min(52cqh, 42cqw, 24rem);
 }
@@ -478,11 +482,13 @@
 }
 
 .garden-pet-area, .garden-residents { position: absolute; inset: 0; }
-.garden-nest {
+.garden-nest, .garden-nest-spot {
   position: absolute;
-  left: var(--nest-left);
+  left: calc(var(--nest-left) + var(--garden-gate-room));
   bottom: calc(var(--garden-ground-height) + var(--nest-rise));
 }
+/* Marks where the next nest goes, so parents can walk there. */
+.garden-nest-spot { --nest-left: 58cqw; --nest-rise: 0px; }
 .garden-nest button { display: block; padding: 0.15rem; cursor: pointer; }
 .garden-nest .garden-egg { width: clamp(1.6rem, 6cqw, 3rem); }
 .garden-nest .garden-breeding-hearts { animation-iteration-count: 2; }
@@ -532,11 +538,13 @@
 }
 .garden-scene[data-rub="false"][data-feed="false"] .garden-animal { cursor: pointer; }
 .garden-walker > .garden-animal { scale: var(--facing) 1; }
+/* The visitor waits just outside the gate arch, as wide as it will walk once it's let in (see .garden-walker). */
 .garden-visitor.garden-animal {
   position: absolute;
-  left: 0.25rem;
+  left: calc(var(--garden-outside-width) - var(--garden-gate-width) * 1.4 - 0.25rem);
   bottom: var(--garden-ground-height);
-  width: min(calc(var(--animal-size) * 1.15 + 0.65rem), calc(var(--garden-outside-width) - 0.5rem));
+  width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
+  translate: -100% 0;
 }
 .garden-scene[data-rub="true"] .garden-animal::before {
   position: absolute;
@@ -634,7 +642,7 @@
 .garden-walker:has(> .garden-speech) > .garden-name { bottom: calc(100% + 1.8rem); }
 .garden-walker:has(.garden-animal:is(:hover, :focus-visible, [data-inspected="true"])) > .garden-name,
 .garden-visitor:is(:hover, :focus-visible, [data-inspected="true"]) > .garden-name { visibility: visible; }
-.garden-visitor > .garden-name { left: 0; translate: none; }
+.garden-visitor > .garden-name { right: 0; translate: none; }
 .garden-gender { font-size: 0.9em; }
 .garden-animal[data-stage="baby"] .garden-eye,
 .garden-animal[data-stage="juvenile"] .garden-eye {

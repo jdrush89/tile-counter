@@ -259,7 +259,7 @@ const SCATTER_AT = Array.from({ length: 16 }, (_, index) => ({
 function Scatter({ holiday }: { holiday: 'easter' | 'july4' }) {
   return <div className="garden-scatter" aria-hidden="true">
     {SCATTER_AT.map(({ left, depth, turn }, index) => (
-      <i key={left} data-holiday={holiday} style={vars({ left: `${left}cqw`, '--depth': depth, rotate: `${turn}deg` })}>
+      <i key={left} data-holiday={holiday} style={vars({ left: `calc(${left}cqw + var(--garden-gate-room))`, '--depth': depth, rotate: `${turn}deg` })}>
         {holiday === 'easter' ? (
           <svg viewBox="0 0 20 26"><path d="M10 1C4 1 1 12 1 17a9 9 0 0 0 18 0C19 12 16 1 10 1Z" fill={EGGS[index % EGGS.length]} stroke="#00000033" strokeWidth="1" />
             {index % 3 === 0 ? <path d="M2 15q4 3 8 0t8 0M3 20q4 3 7 0t7 0" stroke="#fff" strokeWidth="1.8" fill="none" opacity=".85" />

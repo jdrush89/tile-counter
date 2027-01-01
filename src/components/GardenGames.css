@@ -5,9 +5,9 @@
   pointer-events: none;
 }
 .garden-scene[data-time="night"] .garden-ornament { filter: brightness(0.72); }
-.garden-bench { left: 50cqw; width: clamp(4rem, 14cqw, 9rem); }
-.garden-arch { left: 85cqw; width: clamp(4.5rem, 15cqw, 11rem); }
-.garden-treehouse { left: 288cqw; width: clamp(9rem, 20cqw, 17rem); }
+.garden-bench { left: calc(50cqw + var(--garden-gate-room)); width: clamp(4rem, 14cqw, 9rem); }
+.garden-arch { left: calc(85cqw + var(--garden-gate-room)); width: clamp(4.5rem, 15cqw, 11rem); }
+.garden-treehouse { left: calc(288cqw + var(--garden-gate-room)); width: clamp(9rem, 20cqw, 17rem); }
 /* The lamp and fire pit glow from dusk until dawn. */
 .garden-glow { opacity: 0; transition: opacity 1.5s ease; }
 .garden-scene:is([data-time="dusk"], [data-time="night"]) .garden-glow { opacity: 1; }
@@ -26,7 +26,7 @@
 }
 /* Trophies pile up on the far bank of the pond, growing until the pyramid fills the space between the reeds. */
 .garden-trophies {
-  left: 176cqw;
+  left: calc(176cqw + var(--garden-gate-room));
   width: min(calc(var(--base) * 1.7rem + 0.6rem), 30cqw, 60cqh);
 }
 .garden-trophies svg { display: block; width: 100%; height: auto; overflow: visible; }
