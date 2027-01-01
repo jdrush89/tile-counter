@@ -1,0 +1,151 @@
+/* The half-pipe's paint, shared by the Garden's skate park and the competition. */
+.half-pipe-side { fill: #d9a865; }
+.half-pipe-studs { fill: none; stroke: #b98445; stroke-width: 3; }
+.half-pipe-paint[data-tone="pink"] { fill: #ff5fa8; }
+.half-pipe-paint[data-tone="blue"] { fill: #3fb6f0; }
+.half-pipe-paint[data-tone="yellow"] { fill: #ffd23f; stroke: #2b2230; stroke-width: 2; stroke-linejoin: round; }
+.half-pipe-tag {
+  fill: #fff;
+  stroke: #2b2230;
+  stroke-width: 3;
+  paint-order: stroke fill;
+  font: italic 900 30px system-ui, sans-serif;
+  letter-spacing: 1px;
+}
+.half-pipe-edge { fill: none; stroke: #7a4f25; stroke-width: 3; stroke-linejoin: round; }
+.half-pipe-surface { fill: none; stroke: #5f6773; stroke-width: 6; stroke-linejoin: round; }
+.half-pipe-rail { fill: none; stroke: #8e98a6; stroke-width: 3.5; stroke-linecap: round; }
+.half-pipe-coping { fill: #e4e8ee; stroke: #5f6773; stroke-width: 2; }
+
+.competition-body > .skate { height: 100%; }
+.skate {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+.skate-stage {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(#4aa6ee, #a8dcff 48%, #ffe6bf 70%, #b3b8c0 70%);
+}
+/* The pipe keeps its shape and the scenery spills into any room left over around it. */
+.skate-arena {
+  position: relative;
+  container-type: inline-size;
+  width: min(100cqw, calc(100cqh * 100 / var(--height, 68)));
+  aspect-ratio: 100 / var(--height, 68);
+  user-select: none;
+}
+.skate-crowd-bounce, .skate-effects { position: absolute; inset: 0; pointer-events: none; }
+.skate-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.skate-effects { z-index: 3; }
+.skate-city { fill: #9fb4e3; }
+.skate-stands { fill: #3e4a6e; }
+.skate-fence { fill: none; stroke: #c3cad4; stroke-width: 0.5; }
+.skate-concrete { fill: #b3b8c0; }
+.skate-joints { fill: none; stroke: #969ca6; stroke-width: 0.3; }
+.skate-banner-rope { fill: none; stroke: #4a3a2a; stroke-width: 0.35; }
+.skate-banner path { fill: #e0413f; stroke: #8b1d12; stroke-width: 0.35; }
+.skate-banner text {
+  fill: #fff3b8;
+  font: italic 900 4.4px system-ui, sans-serif;
+  text-anchor: middle;
+  letter-spacing: 0.3px;
+}
+
+.skate-rider {
+  position: absolute;
+  z-index: 2;
+  width: 12cqw;
+  padding-bottom: 2.2cqw;
+  translate: -50% -100%;
+  transform-origin: 50% 100%;
+}
+.skate-body { position: relative; transform-origin: 50% 60%; }
+.skate-pose { aspect-ratio: 5 / 4; transform-origin: 50% 100%; }
+.skate-pose .animal-sprite { width: 100%; height: 100%; filter: drop-shadow(0 0.15cqw 0.2cqw #0b0f2a66); }
+.skate-board { position: absolute; left: 7%; top: calc(100% - 0.4cqw); display: block; width: 86%; overflow: visible; }
+.skate-rider[data-fallen] .skate-pose { translate: 0 18%; }
+.skate-loose-board { position: absolute; z-index: 2; width: 10cqw; translate: -50% -100%; overflow: visible; }
+.skate-marker {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.6cqw);
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  translate: -50% 0;
+  font-size: clamp(0.5rem, 2.4cqw, 0.72rem);
+  font-weight: 800;
+  line-height: 1;
+  color: #1d1530;
+}
+.skate-marker b { padding: 0.12em 0.5em; border-radius: 99px; background: var(--mark); }
+.skate-marker i { width: 0; height: 0; border: 0.5em solid transparent; border-top-color: var(--mark); border-bottom: 0; }
+.skate-rider[data-fallen] .skate-marker { display: none; }
+
+.skate-burst {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 17cqw;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.skate-burst svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.skate-burst polygon { fill: #7df0ff; stroke: #1b5fd6; stroke-width: 4; stroke-linejoin: round; }
+.skate-burst[data-bail] polygon { fill: #ffe45c; stroke: #e2402f; }
+.skate-burst b {
+  position: relative;
+  max-width: 78%;
+  font-size: 2.6cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  color: #10246e;
+  -webkit-text-stroke: 0.2cqw #fff;
+  paint-order: stroke fill;
+}
+.skate-burst[data-bail] b { font-size: 3.8cqw; color: #b3201a; -webkit-text-stroke-color: #fff7cf; }
+.skate-score {
+  position: absolute;
+  left: 50%;
+  top: 12cqw;
+  display: grid;
+  justify-items: center;
+  min-width: 18cqw;
+  padding: 0.6cqw 2cqw 0.9cqw;
+  translate: -50% 0;
+  border: 0.4cqw solid #fff3b8;
+  border-radius: 1.4cqw;
+  background: #1a1245e6;
+  box-shadow: 0 0.6cqw 1.2cqw #0006;
+  text-align: center;
+}
+.skate-score span { max-width: 40cqw; overflow: hidden; font-size: 2.2cqw; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.skate-score b { font-size: 6cqw; font-weight: 900; line-height: 1; color: #ffe08a; }
+.skate-confetti { position: absolute; width: 1.8cqw; height: 1cqw; }
+.skate-banner-text {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: max-content;
+  max-width: 92cqw;
+  translate: -50% -50%;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 8cqw;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fff3b8;
+  -webkit-text-stroke: 0.9cqw #1a1245;
+  paint-order: stroke fill;
+}
+.skate-banner-text[data-kind="win"] { font-size: 6.5cqw; }
+.contest-roster li[data-up] { outline: 2px solid var(--mark); }

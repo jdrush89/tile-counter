@@ -7,14 +7,15 @@ import { applyTabEdit, keepUnchangedFields, recordAck, replayOutbox, type Accoun
 import { supabase } from '@/lib/supabase'
 import { GOAL_DIRECTIONS, GOAL_PERIODS } from '@/lib/goals'
 import { GARDEN_SPECIES, MAX_GARDEN_NAME_LENGTH } from '@/lib/garden'
-import { GARDEN_STAT_KEYS, type GardenStats } from '@/lib/garden-stats'
+import { ADDED_GARDEN_STATS, GARDEN_STAT_KEYS, type GardenStats } from '@/lib/garden-stats'
 import { gameEventSchema } from '@/lib/garden-game'
 
 const gardenAnimalId = z.number().int().min(0).max(GARDEN_SPECIES.length - 1)
 const gardenStats = z.record(z.enum(GARDEN_STAT_KEYS), z.object({
   affinity: z.number().int().min(1).max(100),
   current: z.number().int().nonnegative(),
-})).refine((stats): stats is GardenStats => GARDEN_STAT_KEYS.every(key => stats[key] !== undefined), 'Missing animal stats')
+// Older saves lack stats added since, which are rolled when the animal is read.
+})).refine((stats): stats is GardenStats => GARDEN_STAT_KEYS.every(key => stats[key] !== undefined || ADDED_GARDEN_STATS.includes(key)), 'Missing animal stats')
 const gardenPet = z.object({
   animalId: gardenAnimalId, hatchedAt: z.number().int().nonnegative(),
   paletteId: gardenAnimalId.optional(),

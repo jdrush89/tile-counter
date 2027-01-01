@@ -13,6 +13,7 @@ import type { RenderAnimal } from './Garden'
 import { finishNotes } from './GardenCompetition'
 import { ContestScene } from './GardenContestScene'
 import { Podium } from './GardenPodium'
+import { boardColor, SkateBoard } from './GardenSkate'
 import './GardenContest.css'
 
 const PITCH: Record<Sport, string> = {
@@ -20,6 +21,7 @@ const PITCH: Record<Sport, string> = {
   Swimming: 'swim through an underwater cave together, dodging fish, sharks and whirlpools',
   Climbing: 'scale a mountain together, dodging rockslides, snowfall and drifts',
   Fighting: 'brawl in the ring until only one is left standing',
+  Skateboarding: 'take turns in the half-pipe, landing their best tricks for the judges',
 }
 
 const speciesOf = (animalId: number) => GARDEN_ANIMALS.find(animal => animal.id === animalId)?.name ?? 'Animal'
@@ -86,6 +88,7 @@ export const ContestView = memo(function ContestView({ garden, progress, now, de
             <div className="contest-hero-art" aria-label={name} role="img">
               <div className="contest-hero-solid">{renderAnimal(pet.animalId, 0, undefined, pet.paletteId)}</div>
             </div>
+            {sport === 'Skateboarding' && <SkateBoard className="contest-board" color={boardColor(id)} />}
           </div>}
         </div>}
         {!result && <section className="contest-panel" aria-label="Your entry">

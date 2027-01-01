@@ -1,4 +1,7 @@
-type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'fly' | 'talk' | 'eat' | 'sleep' | 'ride'
+import { SKATE_PERIOD, skatePhaseRate, skateReach, skateSwing, spinScale } from './garden-skate.ts'
+import type { GardenPark } from './garden-terrain.ts'
+
+type Activity = 'walk' | 'look' | 'sit' | 'run' | 'jump' | 'fly' | 'talk' | 'eat' | 'sleep' | 'ride' | 'skate'
 
 export type GardenActivity = {
   id: string
@@ -21,6 +24,10 @@ export type GardenActivity = {
   mount?: string
   carrier?: string
   carrying?: string
+  // Skateboarding skill, 0 to 100; whether the animal is heading to the skate park; and where it is in its swing there.
+  skill?: number
+  park?: boolean
+  phase?: number
 }
 
 const WALK_SPEED = 0.07
@@ -44,6 +51,11 @@ const STACK_REACH = 0.2
 const STACK_HEIGHT = 3
 // Carrying slows an animal down a little.
 const LADEN = 0.75
+// Better skaters head to the skate park more often, and sometimes go again.
+const SKATE_NEAR = 0.16
+const SKATE_FAR = 0.025
+const SKATE_AGAIN = 0.35
+const SKATE_NEARBY = 0.3
 
 type Seat = { position: number; reach: number }
 // Sprite IDs of animals that fly around the Garden.
@@ -88,6 +100,18 @@ export function getGardenFlight(pet: GardenActivity) {
   const ease = (t: number) => { const k = Math.max(0, Math.min(1, t / TAKEOFF)); return k * k * (3 - 2 * k) }
   const t = pet.elapsed / pet.duration
   return (pet.altitude ?? 1) * ease(t) * ease(1 - t)
+}
+
+// How a skater looks: how high it is above a lip in pipe widths, its horizontal scale as it spins in the air, and its board's flip.
+export function getGardenSkate(pet: GardenActivity) {
+  if (pet.action !== 'skate') return
+  const { u, lift, air } = skateSwing(pet.phase ?? 0, skateReach(pet.skill ?? 0, pet.elapsed, pet.duration))
+  const tricky = (pet.skill ?? 0) >= 70 && Math.floor((pet.phase ?? 0) / Math.PI) % 2 === 1
+  return {
+    lift: lift * 0.6,
+    spin: air < 0 ? pet.facing : spinScale(Math.sign(u), 1, air),
+    flip: air >= 0 && tricky ? Math.cos(2 * Math.PI * air) : 1,
+  }
 }
 
 export function isGardenSpeaking(pet: GardenActivity) {
@@ -163,6 +187,7 @@ export function stepGardenActivity(
   reduced: boolean, random = Math.random, seats?: ReadonlyMap<string, readonly Seat[]>,
   // Scales speeds and distances, which are shares of the walking track, so they stay steady on screen in a wider Garden.
   pace = 1,
+  parks?: ReadonlyMap<string, GardenPark>,
 ): GardenActivity[] {
   pets = settleStacks(pets, random)
   const before = new Map(pets.map(pet => [pet.id, pet]))
@@ -173,6 +198,17 @@ export function stepGardenActivity(
     }
     if (paused.has(pet.id) || pet.action === 'sleep') return pet
     const elapsed = Math.min(pet.duration, pet.elapsed + dt)
+    if (pet.action === 'skate') {
+      const park = parks?.get(pet.id)
+      if (!park || reduced) return { ...pet, action: 'look' as const, elapsed: 0, duration: 1.2, phase: undefined }
+      const before = skateSwing(pet.phase ?? 0, skateReach(pet.skill ?? 0, pet.elapsed, pet.duration))
+      const phase = (pet.phase ?? 0) + (elapsed - pet.elapsed) * skatePhaseRate(before.lift)
+      const { u, heading } = skateSwing(phase, skateReach(pet.skill ?? 0, elapsed, pet.duration))
+      return {
+        ...pet, elapsed, phase, facing: heading, chatCooldown: Math.max(0, pet.chatCooldown - dt),
+        x: Math.max(0, Math.min(1, park.center + Math.max(-1, Math.min(1, u)) * park.reach)),
+      }
+    }
     const speed = (reduced ? 0 : pet.action === 'walk' ? WALK_SPEED : pet.action === 'run' ? RUN_SPEED
       : pet.action === 'fly' ? FLY_SPEED : pet.action === 'jump' ? WALK_SPEED * 0.7 : 0) * (pet.carrying === undefined ? 1 : LADEN)
     let x = Math.max(0, Math.min(1, pet.x + speed * pace * (elapsed - pet.elapsed) * pet.facing))
@@ -194,7 +230,7 @@ export function stepGardenActivity(
   })
 
   for (let i = 0; i < next.length; i++) {
-    const pet = next[i]
+    let pet = next[i]
     if (paused.has(pet.id) || pet.action === 'sleep' || pet.elapsed < pet.duration) continue
     const find = (id?: string) => id === undefined ? -1 : next.findIndex(other => other.id === id)
     if (pet.action === 'ride') {
@@ -227,6 +263,24 @@ export function stepGardenActivity(
       const facing = action === 'look' ? pet.facing : pet.x <= 0.06 ? 1 : pet.x >= 0.94 ? -1 : random() < 0.7 ? pet.facing : pet.facing === 1 ? -1 : 1
       next[i] = { ...pet, action, facing, elapsed: 0, duration: climbing ? 0.6 : min + random() * (max - min), partner: undefined, seeking: undefined }
       continue
+    }
+    const park = reduced || pet.carrying !== undefined || pet.mount !== undefined ? undefined : parks?.get(pet.id)
+    if (park && pet.park && Math.abs(pet.x - park.center) <= 0.02 * pace) {
+      next[i] = { ...pet, action: 'skate', park: undefined, seeking: undefined, partner: undefined, x: park.center, phase: 0,
+        facing: 1, elapsed: 0, duration: SKATE_PERIOD * (2.5 + Math.floor(random() * 3)) }
+      continue
+    }
+    if (pet.park) pet = next[i] = { ...pet, park: undefined }
+    if (park && pet.action !== 'talk') {
+      const distance = Math.abs(park.center - pet.x)
+      const chance = pet.action === 'skate' ? SKATE_AGAIN : distance <= SKATE_NEARBY * pace ? SKATE_NEAR : SKATE_FAR
+      if (random() < chance * (0.5 + (pet.skill ?? 0) / 100)) {
+        next[i] = pet.action === 'skate'
+          ? { ...pet, phase: 0, elapsed: 0, duration: SKATE_PERIOD * (2.5 + Math.floor(random() * 3)) }
+          : { ...pet, action: 'walk', park: true, seeking: park.center, facing: park.center >= pet.x ? 1 : -1, elapsed: 0, partner: undefined,
+            duration: Math.min(40, distance / (WALK_SPEED * pace) + 0.5) }
+        continue
+      }
     }
     const nearby = reduced ? undefined : seats?.get(pet.id)
     if (nearby?.length) {

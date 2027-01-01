@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
-import { canGardenFly, COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from './garden-activity.ts'
+import { canGardenFly, COURTING_GAP, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, getGardenSkate, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from './garden-activity.ts'
 
 const unpaused = new Set<string>()
 
@@ -160,4 +160,35 @@ test('animals climb onto a neighbour, ride as it walks, stack three high, and cl
   // Animals that fall asleep let go too.
   const asleep = stepGardenActivity([pets[0], { ...pets[1], action: 'sleep' }], 0.01, unpaused, false, rolls())
   assert.deepEqual(asleep.map(pet => [pet.action, pet.carrier, pet.carrying]), [['jump', undefined, undefined], ['sleep', undefined, undefined]])
+})
+
+test('animals walk over to the skate park and ride the half-pipe, and only good skaters fly above the lips', () => {
+  const park = { center: 0.9, reach: 0.05 }
+  const parks = new Map([['pet', park]])
+  const ride = (skill: number) => {
+    const idle: GardenActivity = { ...startGardenActivity('pet', 0, false), x: 0.8, action: 'look', elapsed: 2, duration: 2, skill }
+    let [pet] = stepGardenActivity([idle], 0.01, unpaused, false, () => 0, undefined, 1, parks)
+    assert.equal(pet.action, 'walk')
+    assert.ok(pet.park && pet.seeking === park.center && pet.facing === 1)
+    for (let step = 0; step < 200 && pet.action !== 'skate'; step++) [pet] = stepGardenActivity([pet], 0.05, unpaused, false, () => 0.99, undefined, 1, parks)
+    assert.equal(pet.action, 'skate')
+    let swing = 0
+    let lift = 0
+    while (pet.action === 'skate') {
+      swing = Math.max(swing, Math.abs(pet.x - park.center))
+      lift = Math.max(lift, getGardenSkate(pet)!.lift)
+      ;[pet] = stepGardenActivity([pet], 1 / 30, unpaused, false, () => 0.99, undefined, 1, parks)
+    }
+    assert.ok(Math.abs(pet.x - park.center) < 0.005, 'a ride ends back in the middle')
+    return { swing, lift }
+  }
+  const good = ride(95)
+  assert.ok(good.lift > 0.1 && good.swing <= park.reach + 1e-9)
+  const poor = ride(5)
+  assert.equal(poor.lift, 0)
+  assert.ok(poor.swing < park.reach * 0.6)
+
+  const skater: GardenActivity = { ...startGardenActivity('pet', 0, false), x: 0.9, action: 'skate', elapsed: 1, duration: 8, skill: 80, phase: 1 }
+  assert.equal(stepGardenActivity([skater], 0.1, unpaused, true, () => 0, undefined, 1, parks)[0].action, 'look')
+  assert.equal(stepGardenActivity([skater], 0.1, unpaused, false, () => 0)[0].action, 'look', 'no park, no skating')
 })

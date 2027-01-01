@@ -12,6 +12,7 @@
 .podium-screen[data-sport="Swimming"] { --sport: #2fb8d9; }
 .podium-screen[data-sport="Climbing"] { --sport: #8fa6d6; }
 .podium-screen[data-sport="Fighting"] { --sport: #e0413f; }
+.podium-screen[data-sport="Skateboarding"] { --sport: #ff5fa8; }
 @keyframes podium-in {
   from { opacity: 0; }
 }
@@ -25,6 +26,7 @@
 .podium-stage[data-sport="Swimming"] { --block-light: #f6c3ad; --block: #dc9a85; --block-dark: #b26f5f; --cap: #fbd9c8; }
 .podium-stage[data-sport="Climbing"] { --block-light: #b3aca6; --block: #8f8780; --block-dark: #675f5a; --cap: #fff; }
 .podium-stage[data-sport="Fighting"] { --block-light: #5f75ea; --block: #3f52bf; --block-dark: #29357e; --cap: #e0413f; }
+.podium-stage[data-sport="Skateboarding"] { --block-light: #a2a8b2; --block: #838a95; --block-dark: #5d636e; --cap: #ff5fa8; }
 
 .podium {
   position: absolute;
@@ -126,6 +128,12 @@
 }
 .podium-stage[data-sport="Climbing"] .podium-block::before { height: 0.9rem; border-radius: 0 0 0.9rem 0.9rem / 0 0 0.6rem 0.6rem; }
 .podium-stage[data-sport="Fighting"] .podium-block { border-inline: 0.18rem solid #dfe5ff; }
+/* Concrete blocks, tagged with paint. */
+.podium-stage[data-sport="Skateboarding"] .podium-block {
+  background: radial-gradient(circle at 24% 70%, #3fb6f0aa 0 0.9rem, transparent 0.95rem),
+    radial-gradient(circle at 78% 45%, #ffd23faa 0 0.7rem, transparent 0.75rem),
+    linear-gradient(90deg, var(--block-light), var(--block) 35%, var(--block-dark));
+}
 @keyframes podium-rise {
   from { scale: 1 0; }
 }
