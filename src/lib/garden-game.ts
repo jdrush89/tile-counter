@@ -6,7 +6,7 @@ import { HOLIDAY_STOCK, type HolidayItem } from './garden-holiday.ts'
 import { GARDEN_STAT_KEYS, type GardenStats } from './garden-stats.ts'
 import { getHistoryDateKey } from './history.ts'
 
-export const SPORTS = ['Racing', 'Swimming', 'Climbing', 'Fighting'] as const
+export const SPORTS = ['Racing', 'Swimming', 'Climbing', 'Fighting', 'Skateboarding'] as const
 export const TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'] as const
 export type Sport = typeof SPORTS[number]
 type Stat = keyof GardenStats
@@ -15,10 +15,12 @@ export const SPORT_STATS: Record<Sport, Stat[]> = {
   Swimming: ['seaSpeed', 'stamina', 'resilience'],
   Climbing: ['verticalSpeed', 'power', 'stamina'],
   Fighting: ['power', 'resilience', 'intellect'],
+  Skateboarding: ['skateboarding', 'senses', 'charm'],
 }
 export const STAT_LABELS: Record<Stat, string> = {
   power: 'Power', resilience: 'Resilience', stamina: 'Stamina', senses: 'Senses',
   intellect: 'Intellect', charm: 'Charm', landSpeed: 'Land speed', seaSpeed: 'Sea speed', verticalSpeed: 'Vertical speed',
+  skateboarding: 'Skateboarding',
 }
 export const TREATS = ['apple', 'berries', 'biscuit', 'love'] as const
 export const DECORATIONS = ['bench', 'arch', 'treehouse'] as const
@@ -34,7 +36,7 @@ export type Furniture = typeof FURNITURE[number]
 export type Scenery = Decoration | Furniture | HolidayItem
 export const SHOP = {
   apple: { name: 'Trail apple', short: 'Apple', cost: 15, stats: ['stamina', 'resilience'] as Stat[] },
-  berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed'] as Stat[] },
+  berries: { name: 'Dash berries', short: 'Berries', cost: 20, stats: ['landSpeed', 'seaSpeed', 'verticalSpeed', 'skateboarding'] as Stat[] },
   biscuit: { name: 'Power biscuit', short: 'Biscuit', cost: 20, stats: ['power', 'senses', 'intellect'] as Stat[] },
   love: { name: 'Love biscuit', short: 'Love', cost: 30, stats: [] as Stat[] },
   bench: { name: 'Meadow bench', cost: 45 },

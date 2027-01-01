@@ -28,10 +28,15 @@ const WARM_MS = 60 * 60_000
 const WARM_SPEED_BONUS = 0.125
 const broodDay = (brood: GardenBrood) => Math.floor(brood.laidAt / GARDEN_DAY_MS)
 
-export function getGardenPetStats(pet: GardenPet & { visitDay?: number }, starterHatchedAt: number) {
-  return pet.stats ?? assignGardenStats(pet.animalId, pet.visitDay === undefined
-    ? `starter:${pet.hatchedAt}`
-    : `visitor:${starterHatchedAt}:${pet.visitDay}`)
+export function getGardenPetStats(pet: GardenPet & { visitDay?: number }, starterHatchedAt: number): GardenStats {
+  if (pet.stats && GARDEN_STAT_KEYS.every(key => pet.stats![key])) return pet.stats
+  // Saves from before a stat was added keep their rolls and get the new stat rolled in.
+  return {
+    ...assignGardenStats(pet.animalId, pet.visitDay === undefined
+      ? `starter:${pet.hatchedAt}`
+      : `visitor:${starterHatchedAt}:${pet.visitDay}`),
+    ...pet.stats,
+  }
 }
 
 export function hatchGardenPet(animalId: number, hatchedAt: number, gender: GardenGender): PetGarden {

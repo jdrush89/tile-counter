@@ -226,11 +226,12 @@
   .garden-bulbs, .garden-twinkle, .garden-sparkle path, .garden-bubbles circle, .garden-steam { animation: none; }
 }
 
-/* New Year's ball: an enormous tower in the middle of the Garden, in front of the hills and behind everything else. */
+/* New Year's ball: an enormous tower in the open middle of the Garden, between the pond and the forest, in front of the
+   hills and behind everything else. */
 .garden-ball-drop {
   position: absolute;
   bottom: var(--garden-ground-height);
-  left: calc(var(--garden-width) * 50cqw);
+  left: 230cqw;
   width: min(27.5cqh, 50cqw);
   translate: -50% 0;
   pointer-events: none;

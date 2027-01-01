@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GARDEN_ANIMALS } from './animals.ts'
 import { adoptGardenVisitor, getGardenPetStats, getGardenVisitor, hatchGardenPet, mergeGardenAdoptions, type PetGarden } from './garden.ts'
-import { assignGardenStats, GARDEN_BASE_AFFINITIES, GARDEN_STAT_KEYS } from './garden-stats.ts'
+import { assignGardenStats, GARDEN_BASE_AFFINITIES, GARDEN_STAT_KEYS, type GardenStats } from './garden-stats.ts'
 
 test('only affinity perks can reach 100, and most species have no baseline above 90', () => {
   const speciesMax = GARDEN_ANIMALS.map(({ id }) => Math.max(...GARDEN_BASE_AFFINITIES[id]))
@@ -60,4 +60,13 @@ test('a visitor keeps the same stats through inspection, adoption, and merging w
   assert.deepEqual(adopted.adopted[0].stats, visitor.stats)
   const olderSave = { ...garden, adopted: [{ ...visitor, stats: undefined }] }
   assert.deepEqual(mergeGardenAdoptions(olderSave, adopted).adopted?.[0].stats, visitor.stats)
+})
+
+test('animals saved before skateboarding keep their rolls and gain a skateboarding score for their species', () => {
+  const squirrel = hatchGardenPet(12, 5_000, 'male')
+  const { skateboarding: _, ...older } = squirrel.stats!
+  assert.deepEqual(getGardenPetStats({ ...squirrel, stats: older as GardenStats }, squirrel.hatchedAt), squirrel.stats)
+  const monkey = assignGardenStats(59, 'monkey').skateboarding.affinity
+  const whale = assignGardenStats(20, 'whale').skateboarding.affinity
+  assert.ok(monkey >= 95 && whale < 30)
 })

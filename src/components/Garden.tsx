@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
 import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, releaseGardenPet, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
-import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from '@/lib/garden-activity'
+import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, getGardenSkate, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
-import { riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
+import { parkFor, riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenPark, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
+import { HALF_PIPE, halfPipeAt } from '@/lib/garden-skate'
 import { stepGardenFeeding, type GardenFood } from '@/lib/garden-feeding'
 import { getGardenTime, isGardenBedtime, isGardenNocturnal, setGardenSleep } from '@/lib/garden-clock'
 import { GARDEN_STAT_KEYS } from '@/lib/garden-stats'
@@ -21,6 +22,7 @@ import { HolidayBackdrop, HolidayScenery, HolidaySky, HolidayWeather, NewYearBal
 import { GardenWeather, SnowDefs, WeatherSky } from './GardenWeather'
 import { ContestView } from './GardenContest'
 import { ShopView } from './GardenShop'
+import { boardColor, HalfPipeArt, HALF_PIPE_VIEWBOX, SkateBoard } from './GardenSkate'
 import foodBag from './garden-food.svg'
 import { GardenEgg } from './GardenEgg'
 import './Garden.css'
@@ -123,7 +125,7 @@ function GardenStats({ pet, now, visitor, starterHatchedAt, training, inLove, on
   )
 }
 
-const GARDEN_WIDTH = 4.6 // In viewport widths.
+const GARDEN_WIDTH = 5.4 // In viewport widths.
 // Animal speeds are shares of the walking track, tuned for a Garden 3.4 viewports wide.
 const GARDEN_PACE = 3.4 / GARDEN_WIDTH
 // A walker's width before it has been laid out.
@@ -170,6 +172,10 @@ function measureGardenTerrain(residents: HTMLDivElement | null): GardenTerrain |
       const inset = bench.width * Number(element.dataset.gardenSeatInset ?? 0)
       return { left: bench.left + inset, right: bench.right - inset, height: bench.height * Number(element.dataset.gardenSeat) }
     }),
+    ramps: Array.from(scene.querySelectorAll<SVGElement>('[data-garden-ramp]'), element => {
+      const { left, right } = box(element)
+      return { left, right }
+    }),
   }
 }
 
@@ -211,7 +217,7 @@ function GardenSky() {
   )
 }
 
-const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H400V0Z'
+const GARDEN_LAKE_BASIN = 'M6 0Q26 53 68 54H332Q374 53 394 0Z'
 // Each forest tree's center and height, as percentages of the forest's width and height.
 const GARDEN_FOREST_FAR = [[5, 65], [19, 85], [34, 72], [49, 99], [64, 77], [79, 94], [95, 78]] as const
 const GARDEN_FOREST_NEAR = [[0, 49], [13, 61], [27, 55], [42, 69], [55, 55], [70, 65], [85, 52], [100, 63]] as const
@@ -255,7 +261,7 @@ function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean
         <path className="garden-pond-shine" d="M30 12h34m40 9h44M52 30h30" vectorEffect="non-scaling-stroke" />
         <path className="garden-lily" d="M38 1.5a9 2.4 0 1 0 18 0zM141 1.5a7 2 0 1 0 14 0z" />
       </svg>
-      {(['pond-left', 'pond-right', 'lake'] as const).map(place => { const side = place === 'pond-right'; return (
+      {(['pond-left', 'pond-right', 'lake', 'lake-right'] as const).map(place => { const side = place === 'pond-right' || place === 'lake-right'; return (
         <svg key={place} className={`garden-reeds garden-reeds-${place}`} viewBox="0 0 60 70" preserveAspectRatio="xMidYMax meet">
           <path className="garden-reed-stem" d={side ? 'M12 70Q14 40 10 18M24 70q1-30 6-44M38 70Q35 46 44 30M50 70q-2-20 6-34' : 'M10 70q2-22-4-36M22 70Q25 44 18 28M36 70q-1-30 4-48M48 70Q46 42 52 20'} />
           {(side ? [[10, 18], [30, 26]] : [[18, 28], [40, 22]]).map(([x, y]) =>
@@ -275,7 +281,6 @@ function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean
         <path className="garden-fountain-stone" d="M48 82h84v8H48zM66 90h48l-8 22H74zM8 112h164v18H8z" />
         <path className="garden-fountain-ripple" d="M56 62q34 8 68 0m-87 55h106" />
       </svg>
-      {/* The lake runs off the Garden's right edge, so its far end stays deep. */}
       <svg className="garden-lake" viewBox="0 0 400 60" preserveAspectRatio="none" data-garden-water="0.1">
         <defs>
           <linearGradient id="garden-lake-depth" x1="0" y1="0" x2="0" y2="1">
@@ -283,11 +288,29 @@ function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean
             <stop className="garden-lake-depths" offset="1" />
           </linearGradient>
         </defs>
-        <path className="garden-lake-bed" d="M0 0Q22 60 64 60H400V0Z" />
+        <path className="garden-lake-bed" d="M0 0Q22 60 64 60H336Q378 60 400 0Z" />
         <path className="garden-lake-fill" d={GARDEN_LAKE_BASIN} />
         <path className="garden-lake-stones" d="M118 55a8 3.5 0 0 1 16 0zM248 55a11 5 0 0 1 22 0zm24 0a5 2.5 0 0 1 10 0zM352 55a7 3 0 0 1 14 0z" />
         <path className="garden-pond-shine" d="M80 9h46m70 15h60M290 7h54M150 33h40m130-3h44" vectorEffect="non-scaling-stroke" />
         <path className="garden-lily" d="M96 1.5a8 2.4 0 1 0 16 0zM232 1.5a6 2 0 1 0 12 0zM338 1.5a8 2.4 0 1 0 16 0z" />
+      </svg>
+      {/* The skate park, past the lake at the far end of the Garden. */}
+      <div className="garden-skate-pad" />
+      <svg className="garden-skate-sign" viewBox="0 0 120 126">
+        <path className="garden-skate-post" d="M24 126V50M96 126V50" />
+        <rect className="garden-skate-board" x="4" y="4" width="112" height="60" rx="9" />
+        <text x="60" y="31">SKATE</text>
+        <text x="60" y="55">PARK</text>
+        <path className="garden-skate-icon" d="M30 78q2 5 8 5h44q6 0 8-5" />
+        <circle className="garden-skate-wheel" cx="44" cy="90" r="5" />
+        <circle className="garden-skate-wheel" cx="76" cy="90" r="5" />
+      </svg>
+      <svg className="garden-half-pipe" viewBox={HALF_PIPE_VIEWBOX} data-garden-ramp="">
+        <HalfPipeArt id="garden-pipe" />
+        <g className="garden-skate-lean">
+          <rect x="-15" y="34" width="8" height="56" rx="4" transform="rotate(-9 -11 90)" fill="#3f72e0" />
+          <rect x="-27" y="40" width="8" height="50" rx="4" transform="rotate(-12 -23 90)" fill="#ffd23f" />
+        </g>
       </svg>
       <div className="garden-forest">
         {[...GARDEN_FOREST_FAR, ...GARDEN_FOREST_NEAR].map(([left, height], index) => (
@@ -303,7 +326,7 @@ function GardenLandscape({ holiday, snowy }: { holiday?: Holiday; snowy: boolean
   )
 }
 
-function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim: depth, ridingOn, level = 0 }: {
+function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, carried, renderAnimal, rise, swim: depth, tilt = 0, ridingOn, level = 0 }: {
   state: GardenPet
   motion: GardenActivity
   now: number
@@ -315,6 +338,8 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   renderAnimal: RenderAnimal
   rise: number
   swim: number
+  // How far a skater leans to follow the half-pipe, in degrees.
+  tilt?: number
   // The name of the animal this one is standing on, and how high up the stack it is.
   ridingOn?: string
   level?: number
@@ -334,6 +359,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   const flight = getGardenFlight(motion)
   // A flier over the pond only touches the water as it takes off or lands.
   const swim = depth * Math.max(0, 1 - flight / 0.12)
+  const skate = carried ? undefined : getGardenSkate(motion)
 
   return (
     <div className="garden-walker" data-walker={id} data-action={action} data-carried={carried?.state} data-swimming={swim > 0 && !carried} style={{
@@ -346,6 +372,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
       // Tall perches like the tree house take a moment to climb; riders keep pace with the animal under them.
       '--climb': level ? '260ms' : `${180 + Math.max(0, rise - 60) * 4}ms`,
       ...(level && !carried && { zIndex: 2 + level }),
+      ...(skate && { '--facing': skate.spin, '--tilt': `${tilt}deg`, '--climb': '0ms' }),
       // Sleepers float rather than sink.
       '--swim': action === 'sleep' ? swim * 0.3 : swim,
       '--label-anchor': Math.max(0.5, (x - 0.65) / 0.35),
@@ -363,6 +390,7 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
         {sprite}
         {action === 'eat' && <span className="garden-food-crumbs" aria-hidden="true" />}
       </div>
+      {skate && <SkateBoard className="garden-board" color={boardColor(id)} style={{ scale: `1 ${skate.flip}` }} />}
       {state.name && (
         <span className="garden-name">{state.name} <span className="garden-gender" aria-label={gender}>{genderSymbol}</span></span>
       )}
@@ -380,8 +408,10 @@ function GardenAnimal({ state, motion, now, happy, treat, inspected, inLove, car
   )
 }
 
-function GardenResidents({ pets, entering, now, time, holding, happy, celebrating, treated, inspected, feeding, grabbing, lovers, courting, onCourted, onEat, renderAnimal }: {
+function GardenResidents({ pets, skills, entering, now, time, holding, happy, celebrating, treated, inspected, feeding, grabbing, lovers, courting, onCourted, onEat, renderAnimal }: {
   pets: readonly { id: string; pet: GardenPet }[]
+  // Each animal's skateboarding skill.
+  skills: ReadonlyMap<string, number>
   entering?: string
   now: number
   time: ReturnType<typeof getGardenTime>
@@ -428,18 +458,27 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
 
   const byId = new Map(motion.map(activity => [activity.id, activity]))
   // Where each animal stands: on the ground, or on the back of the animal under it, centred over it.
-  function footing(activity: GardenActivity, level = 0): { x: number; rise: number; swim: number; level: number } {
+  function footing(activity: GardenActivity, level = 0): { x: number; rise: number; swim: number; level: number; tilt: number } {
     const width = walkerWidths.current.get(activity.id) ?? WALKER_GUESS
     const below = activity.action === 'ride' && activity.carrier !== undefined && level < 3 ? byId.get(activity.carrier) : undefined
     if (below) {
       const under = footing(below, level + 1)
       const belowWidth = walkerWidths.current.get(below.id) ?? WALKER_GUESS
       const x = terrain ? walkerPosition(terrain, walkerCenter(terrain, under.x, belowWidth), width) : under.x
-      return { x, rise: under.rise + belowWidth * 0.8 * (GARDEN_BACK - under.swim * SWIM_DEPTH), swim: 0, level: under.level + 1 }
+      return { x, rise: under.rise + belowWidth * 0.8 * (GARDEN_BACK - under.swim * SWIM_DEPTH), swim: 0, level: under.level + 1, tilt: 0 }
     }
-    if (!terrain) return { x: activity.x, rise: 0, swim: 0, level: 0 }
+    if (!terrain) return { x: activity.x, rise: 0, swim: 0, level: 0, tilt: 0 }
     const center = walkerCenter(terrain, activity.x, width)
-    return { x: activity.x, rise: riseAt(terrain, center), swim: swimAt(terrain, center), level: 0 }
+    const skate = getGardenSkate(activity)
+    const ramp = skate && terrain.ramps?.[0]
+    if (skate && ramp) {
+      // Skaters follow the curve of the pipe, right up to the lips, and fly above them.
+      const span = ramp.right - ramp.left
+      const share = Math.max(HALF_PIPE.deck + 1e-4, Math.min(1 - HALF_PIPE.deck - 1e-4, (center - ramp.left) / span))
+      const { height, angle } = halfPipeAt(share)
+      return { x: activity.x, rise: (height + skate.lift) * span, swim: 0, level: 0, tilt: Math.round(-angle * 1800 / Math.PI) / 10 }
+    }
+    return { x: activity.x, rise: riseAt(terrain, center), swim: swimAt(terrain, center), level: 0, tilt: 0 }
   }
   const nameOf = (id?: string) => {
     const resident = pets.find(other => other.id === id)?.pet
@@ -470,7 +509,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
     previous.current = pets.map(({ id, pet }, index) => {
       const start = startGardenActivity(id, index, id === entering)
       const activity = setGardenSleep(saved.get(id) ?? { ...start, x: start.x / GARDEN_WIDTH }, sleeping.has(id))
-      return { ...activity, flies: canGardenFly(pet.animalId) }
+      return { ...activity, flies: canGardenFly(pet.animalId), skill: skills.get(id) ?? 0 }
     })
     setMotion(previous.current)
     if (!pets.length) return
@@ -516,9 +555,14 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       if (ground?.seats.length) {
         for (const pet of fed.pets) seats.set(pet.id, seatsFor(ground, walkerWidths.current.get(pet.id) ?? WALKER_GUESS))
       }
+      const parks = new Map<string, GardenPark>()
+      for (const pet of ground?.ramps?.length ? fed.pets : []) {
+        const park = parkFor(ground!, walkerWidths.current.get(pet.id) ?? WALKER_GUESS)
+        if (park) parks.set(pet.id, park)
+      }
       // Animals being carried or courting step out of any stack first.
       const leaving = new Set([...carries.current.keys(), ...(pair ?? [])])
-      previous.current = stepGardenActivity(unstackGardenPets(fed.pets, leaving), dt, fed.busy, reduced.matches, Math.random, seats, GARDEN_PACE)
+      previous.current = stepGardenActivity(unstackGardenPets(fed.pets, leaving), dt, fed.busy, reduced.matches, Math.random, seats, GARDEN_PACE, parks)
       if (pair && !pair.some(id => still.has(id))) {
         const court = courtGardenPets(previous.current, pair, nestPosition(area.current), dt, reduced.matches, GARDEN_PACE)
         previous.current = court.pets
@@ -527,7 +571,7 @@ function GardenResidents({ pets, entering, now, time, holding, happy, celebratin
       setMotion(previous.current)
     }, 33)
     return () => window.clearInterval(timer)
-  }, [pets, entering, time, holding, happy, onEat, measure])
+  }, [pets, skills, entering, time, holding, happy, onEat, measure])
 
   useEffect(() => {
     if (!physics) return
@@ -769,6 +813,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
   const visitor = useMemo(() => state?.kind === 'pet' ? getGardenVisitor(state, now, debugVisitDay) : undefined, [state, now, debugVisitDay])
   const visitorName = GARDEN_ANIMALS.find(animal => animal.id === visitor?.animalId)?.name
   const pets = useMemo(() => state?.kind === 'pet' ? getGardenResidents(state) : [], [state])
+  const skills = useMemo(() => new Map(state?.kind === 'pet'
+    ? pets.map(({ id, pet }) => [id, getGardenPetStats(pet, state.hatchedAt).skateboarding.affinity]) : []), [state, pets])
   const unnamed = pets.find(({ pet }) => !pet.name)
   const unnamedSpecies = GARDEN_ANIMALS.find(animal => animal.id === unnamed?.pet.animalId)?.name
   const broods = state?.kind === 'pet' ? state.broods : undefined
@@ -1266,7 +1312,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
                 const animal = event.target instanceof Element && event.target.closest<HTMLElement>('[data-pet-id]')
                 if (animal) startRub(event, animal, animal.dataset.petId)
               }}>
-              <GardenResidents pets={pets} entering={admittedPet} now={now} time={time} holding={holdingPet} happy={happyPet}
+              <GardenResidents pets={pets} skills={skills} entering={admittedPet} now={now} time={time} holding={holdingPet} happy={happyPet}
                 celebrating={celebrating} treated={treated} inspected={inspectedPet} feeding={feedMode} grabbing={grabMode}
                 lovers={lovers} courting={courting} onCourted={finishCourtship} onEat={recordCare} renderAnimal={renderAnimal} />
               {incubating.map((egg, index) => (
@@ -1293,7 +1339,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
               </svg>
               <svg className="garden-lake-water" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">
                 <path d={GARDEN_LAKE_BASIN} />
-                <path className="garden-pond-surface" d="M6 0.5H400" vectorEffect="non-scaling-stroke" />
+                <path className="garden-pond-surface" d="M6 0.5H394" vectorEffect="non-scaling-stroke" />
               </svg>
             </div>
           )}

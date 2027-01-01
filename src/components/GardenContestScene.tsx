@@ -3,6 +3,7 @@ import type { Sport } from '@/lib/garden-game'
 import type { ObstacleKind } from '@/lib/garden-race'
 import { ART_SIZE, CAVE, CLOUDS, HILLS, ObstacleArt, SharkArt, TREES, WALL } from './GardenRaceArt'
 import { dp, vars } from './contest-shared'
+import { HalfPipeArt, HALF_PIPE_VIEWBOX } from './GardenSkate'
 import './GardenContest.css'
 
 // Fish, bees and whirlpools move with time unless the player prefers reduced motion.
@@ -162,11 +163,54 @@ function Fighting() {
   </>
 }
 
+const SKYLINE = <>
+  <path fill="#a9bde6" d="M0 120V52h26V34h22v30h18V20h30v44h16V46h24v74ZM150 120V40h20V28h26v36h14V50h30v70ZM250 120V30h28v24h20V16h26v48h18V44h24v32h34v44Z" />
+  <path fill="#c6d5f2" d="M34 44h6v6h-6zM76 30h6v6h-6zM86 44h6v6h-6zM160 50h6v6h-6zM178 38h6v6h-6zM262 40h6v6h-6zM306 26h6v6h-6zM316 40h6v6h-6zM350 54h6v6h-6z" />
+</>
+const GRAFFITI = <>
+  <rect y="8" width="400" height="52" fill="#c9ccd3" />
+  <rect y="4" width="400" height="6" fill="#9ea3ad" />
+  <path fill="#ff5fa8" d="M18 50q6-26 30-24t26 14q10-14 26-4t-4 26H22q-8 0-4-12Z" />
+  <path fill="#3fb6f0" d="M236 54q-4-26 22-30 18-2 30 10 14-12 30 0t6 28H244q-8 0-8-8Z" />
+  <path fill="#ffd23f" stroke="#2b2230" strokeWidth="2" strokeLinejoin="round" d="M160 18l6 13 14 1-10 9 3 14-13-7-12 7 3-14-10-9 14-1z" />
+  <text x="26" y="48" fill="#fff" stroke="#2b2230" strokeWidth="3" paintOrder="stroke" fontSize="22" fontStyle="italic" fontWeight="900" fontFamily="system-ui, sans-serif">SKATE</text>
+  <text x="250" y="50" fill="#fff" stroke="#2b2230" strokeWidth="3" paintOrder="stroke" fontSize="20" fontStyle="italic" fontWeight="900" fontFamily="system-ui, sans-serif">RAD!</text>
+  <path fill="none" stroke="#35a862" strokeWidth="4" strokeLinecap="round" d="M104 30q10 12 22 0t22 0M330 22q8 14 18 4t20 6" />
+</>
+
+function Skateboarding({ calm }: { calm?: boolean }) {
+  return <>
+    <Row viewBox="0 0 600 80" edge="top" height="30%">{CLOUDS}</Row>
+    <div style={vars({ '--row-bottom': 'var(--ground)' })}>
+      <Row viewBox="0 0 400 120" edge="bottom" height="30%">{SKYLINE}</Row>
+      <Row viewBox="0 0 400 60" edge="bottom" height="15%">{GRAFFITI}</Row>
+    </div>
+    <div className="contest-ground"><b /></div>
+    {!calm && <>
+      <div className="contest-prop" style={vars({ left: '93%', bottom: 'calc(var(--ground) - 0.3rem)', width: 'calc(var(--u) * 11)', aspectRatio: '400 / 124' })}>
+        <svg viewBox={HALF_PIPE_VIEWBOX}><HalfPipeArt id="contest-pipe" /></svg>
+      </div>
+      <div className="contest-prop" style={vars({ left: '12%', bottom: 'calc(var(--ground) * 0.55)', width: 'calc(var(--u) * 5)', aspectRatio: '100 / 30' })}>
+        <svg viewBox="0 0 100 30">
+          <path d="M14 30V8M86 30V8" stroke="#4a515c" strokeWidth="4" />
+          <path d="M2 8H98" stroke="#e4e8ee" strokeWidth="5" strokeLinecap="round" />
+          <path d="M2 8H98" stroke="#8e98a6" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </div>
+      {[[26, 0.75, 0.9], [78, 0.5, 1]].map(([left, lift, scale]) => <div key={left} className="contest-prop" style={vars({
+        left: `${left}%`, bottom: `calc(var(--ground) * ${lift})`, width: `calc(var(--u) * ${scale})`, aspectRatio: '20 / 26',
+      })}>
+        <svg viewBox="0 0 20 26"><path d="M8 2h4l5 20H3z" fill="#ff7a1a" /><path d="M6.5 8h7l1 5h-9z" fill="#fff" /><rect y="21" width="20" height="5" rx="1" fill="#e0641a" /></svg>
+      </div>)}
+    </>}
+  </>
+}
+
 // What the Garden's competition screen looks like behind the animal, chosen by the day's sport. A calm scene leaves out the hazards.
 export const ContestScene = memo(function ContestScene({ sport, calm }: { sport: Sport; calm?: boolean }) {
   const time = useClock()
   return <div className="contest-scene" data-sport={sport} aria-hidden="true">
     {sport === 'Racing' ? <Racing time={time} calm={calm} /> : sport === 'Swimming' ? <Swimming time={time} calm={calm} />
-      : sport === 'Climbing' ? <Climbing time={time} calm={calm} /> : <Fighting />}
+      : sport === 'Climbing' ? <Climbing time={time} calm={calm} /> : sport === 'Skateboarding' ? <Skateboarding calm={calm} /> : <Fighting />}
   </div>
 })

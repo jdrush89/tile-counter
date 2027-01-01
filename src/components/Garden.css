@@ -149,6 +149,12 @@
 .garden-scene[data-dragging="true"] * { cursor: grabbing !important; }
 .garden-scene:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
 .garden-world {
+  /* The skate park fills the far end of the Garden. Its pipe's right lip sits 5rem in from the edge, so even big
+     animals can ride right up to it, and the lake stretches to fill the rest. */
+  --garden-pipe-width: clamp(15rem, 50cqw, 52rem);
+  --garden-pipe-right: calc(5rem - var(--garden-pipe-width) * 0.075);
+  --garden-park-width: calc(var(--garden-pipe-right) + var(--garden-pipe-width) * 1.1 + 7rem);
+  --garden-lake-width: calc(var(--garden-width) * 100cqw - 344cqw - var(--garden-park-width));
   position: absolute;
   inset: 0 auto 0 0;
   transform-origin: 0 calc(100% - var(--garden-ground-height));
@@ -279,8 +285,7 @@
   position: absolute;
   top: calc(100% - var(--garden-ground-height));
   left: 342cqw;
-  /* Past the Garden's right edge, so the far end of the lake has no bank. */
-  width: calc(var(--garden-width) * 100cqw - 318cqw);
+  width: var(--garden-lake-width);
   height: var(--garden-lake-depth);
   overflow: visible;
 }
@@ -303,6 +308,7 @@
 .garden-reeds-pond-left { left: calc(176cqw - var(--garden-pond-width) * 0.47); }
 .garden-reeds-pond-right { left: calc(176cqw + var(--garden-pond-width) * 0.47); }
 .garden-reeds-lake { left: calc(342cqw + 1.5cqw); }
+.garden-reeds-lake-right { left: calc(342cqw + var(--garden-lake-width) - 1.5cqw); }
 .garden-reed-stem { fill: none; stroke: oklch(0.5 0.12 135); stroke-width: 3; stroke-linecap: round; }
 .garden-reed-head { fill: #75482e; }
 .garden-park-bench {
@@ -336,7 +342,37 @@
 .garden-tree:nth-child(odd) { fill: oklch(0.59 0.14 145); }
 .garden-tree.garden-tree-distant { fill: oklch(0.68 0.085 162); }
 .garden-tree-trunk { fill: #785541; }
-.garden-scene[data-time="night"] :is(.garden-fountain, .garden-forest, .garden-pond, .garden-pond-water, .garden-lake, .garden-lake-water, .garden-reeds, .garden-park-bench) { filter: brightness(0.64); }
+.garden-skate-pad {
+  position: absolute;
+  top: calc(100% - var(--garden-ground-height));
+  right: 0;
+  width: var(--garden-park-width);
+  height: calc(var(--garden-ground-height) * 0.38);
+  border-top: 3px solid #8d939c;
+  border-bottom-left-radius: 1.2rem;
+  background: linear-gradient(90deg, #00000017 2px, transparent 2px) 0 0 / 4.5rem 100%, linear-gradient(#c3c7ce, #a5aab3);
+}
+.garden-half-pipe {
+  position: absolute;
+  right: var(--garden-pipe-right);
+  bottom: var(--garden-ground-height);
+  width: var(--garden-pipe-width);
+  overflow: visible;
+}
+.garden-skate-lean rect { stroke: #2b2230; stroke-width: 2; }
+.garden-skate-sign {
+  position: absolute;
+  right: calc(var(--garden-pipe-right) + var(--garden-pipe-width) * 1.08 + 0.5rem);
+  bottom: calc(var(--garden-ground-height) - 0.3rem);
+  width: clamp(3.6rem, 9cqw, 5.4rem);
+  overflow: visible;
+}
+.garden-skate-post { fill: none; stroke: #6b4a33; stroke-width: 8; }
+.garden-skate-board { fill: #2f3a56; stroke: #fff; stroke-width: 4; }
+.garden-skate-sign text { fill: #ffd23f; font: italic 900 21px system-ui, sans-serif; text-anchor: middle; letter-spacing: 1px; }
+.garden-skate-icon { fill: none; stroke: #ff5fa8; stroke-width: 7; stroke-linecap: round; }
+.garden-skate-wheel { fill: #f6f0dc; stroke: #2b2230; stroke-width: 2.5; }
+.garden-scene[data-time="night"] :is(.garden-fountain, .garden-forest, .garden-pond, .garden-pond-water, .garden-lake, .garden-lake-water, .garden-reeds, .garden-park-bench, .garden-skate-pad, .garden-half-pipe, .garden-skate-sign) { filter: brightness(0.64); }
 
 .garden-scene[data-time="dawn"] { background-color: oklch(0.87 0.11 53); }
 .garden-scene[data-time="dusk"] { background-color: oklch(0.65 0.15 327); }
@@ -471,7 +507,8 @@
   left: calc(var(--garden-walk-edge) + (100% - var(--garden-walk-edge) - var(--garden-walk-end)) * var(--position));
   bottom: calc(var(--garden-ground-height) + var(--rise, 0px));
   z-index: 2;
-  width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
+  --walker-width: min(calc(var(--animal-size) * 1.15 + 0.65rem), 36cqw, 33cqh);
+  width: var(--walker-width);
   translate: calc(-100% * var(--position)) calc(var(--swim, 0) * 45% - var(--jump) * clamp(1.25rem, 5cqh, 3rem) - var(--fly, 0) * var(--garden-flight-height));
   transition: bottom var(--climb, 180ms) ease-out;
 }
@@ -512,6 +549,14 @@
 }
 
 .garden-walker:is(:hover, :focus-within) { z-index: 3; }
+/* Skaters ride a board, leaning with the curve of the half-pipe. */
+.garden-walker[data-action="skate"] {
+  padding-bottom: calc(var(--walker-width) * 0.13);
+  rotate: var(--tilt, 0deg);
+  transform-origin: 50% 100%;
+  transition-timing-function: linear;
+}
+.garden-board { position: absolute; left: 7%; bottom: 0; width: 86%; overflow: visible; pointer-events: none; }
 .garden-animal > .animal-sprite { width: 100%; height: 100%; }
 /* The art draws bodies slightly see-through for the tally tiles. In the Garden they are solid, so scenery never shows
    through an animal. Glows, like the anglerfish's lure, still pulse. */

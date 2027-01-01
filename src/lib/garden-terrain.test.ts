@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { riseAt, seatsFor, swimAt, walkerCenter, walkerPosition, type GardenTerrain } from './garden-terrain.ts'
+import { HALF_PIPE } from './garden-skate.ts'
+import { parkFor, riseAt, seatsFor, slopeAt, swimAt, walkerCenter, walkerPosition, type GardenTerrain } from './garden-terrain.ts'
 
 const terrain: GardenTerrain = {
   edge: 100, width: 1000, ground: 400,
@@ -34,4 +35,15 @@ test('seats are centred under the animal and reachable from nearby', () => {
   const [seat] = seatsFor(terrain, 60)
   assert.ok(Math.abs(walkerCenter(terrain, seat.position, 60) - 750) < 1e-9)
   assert.ok(seat.reach > 0 && walkerCenter(terrain, seat.position + seat.reach, 60) <= 800)
+})
+
+test('animals climb over the half-pipe, and skaters ride it from the middle out to either lip', () => {
+  const park: GardenTerrain = { edge: 0, width: 1200, ground: 400, seats: [], waters: [], ramps: [{ left: 600, right: 1000 }] }
+  assert.equal(riseAt(park, 610), HALF_PIPE.height * 400)
+  assert.equal(riseAt(park, 800), 0)
+  assert.ok(riseAt(park, 900) > 0 && slopeAt(park, 900) > 0 && slopeAt(park, 700) < 0)
+  const ride = parkFor(park, 60)!
+  assert.ok(Math.abs(walkerCenter(park, ride.center, 60) - 800) < 1e-9)
+  assert.ok(Math.abs(walkerCenter(park, ride.center + ride.reach, 60) - (1000 - HALF_PIPE.deck * 400)) < 1e-9)
+  assert.equal(parkFor(terrain, 60), undefined)
 })
