@@ -95,7 +95,7 @@
 /* Rainbow for St. Patrick's Day. */
 .garden-rainbow {
   position: absolute;
-  left: 27cqw;
+  left: calc(27cqw + var(--garden-gate-room));
   bottom: var(--garden-ground-height);
   width: 74cqw;
   height: min(46cqh, 34cqw);
@@ -106,7 +106,7 @@
 /* Strings of lights looped through the forest, in the same box as .garden-forest. */
 .garden-lights {
   position: absolute;
-  left: 246cqw;
+  left: calc(246cqw + var(--garden-gate-room));
   bottom: var(--garden-ground-height);
   width: 86.5cqw;
   height: min(52cqh, 42cqw, 24rem);
@@ -134,7 +134,7 @@
 }
 .garden-holiday-piece {
   bottom: var(--garden-ground-height);
-  left: 250cqw;
+  left: calc(250cqw + var(--garden-gate-room));
   translate: -50% 0;
 }
 .garden-holiday-piece svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -231,7 +231,7 @@
 .garden-ball-drop {
   position: absolute;
   bottom: var(--garden-ground-height);
-  left: 230cqw;
+  left: calc(230cqw + var(--garden-gate-room));
   width: min(27.5cqh, 50cqw);
   translate: -50% 0;
   pointer-events: none;

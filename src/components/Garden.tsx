@@ -3,7 +3,7 @@ import { ArrowLeft, HandGrabbing, HandPalm, Heart, X } from '@phosphor-icons/rea
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GARDEN_ANIMALS } from '@/lib/animals'
-import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, releaseGardenPet, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
+import { adoptGardenVisitor, BREED_INTERVAL_MS, careForGardenPets, drawGardenEggs, GARDEN_DAY_MS, getGardenCare, getGardenEggHatchTime, getGardenEggWarmth, getGardenGender, getGardenGrowth, getGardenPetStats, getGardenResidents, getGardenVisitor, GARDEN_WIDEST_VISITOR, getNextGardenEggTime, getRubProgress, hatchGardenBroods, hatchGardenPet, HATCH_TIME_MS, layGardenEgg, MAX_GARDEN_NAME_LENGTH, releaseGardenPet, rubGardenEgg, tryGardenBreeding, validateGardenName, type GardenBrood, type GardenCare, type GardenPet, type GardenState } from '@/lib/garden'
 import { canGardenFly, courtGardenPets, getGardenFlight, getGardenJump, getGardenNoise, getGardenSkate, isGardenSpeaking, startGardenActivity, stepGardenActivity, unstackGardenPets, type GardenActivity } from '@/lib/garden-activity'
 import { dropGardenPet, fallGardenPet, grabGardenPet, holdGardenPet, type GardenCarry } from '@/lib/garden-grab'
 import { parkFor, riseAt, seatsFor, swimAt, SWIM_DEPTH, walkerCenter, walkerPosition, type GardenPark, type GardenSeat, type GardenTerrain } from '@/lib/garden-terrain'
@@ -182,8 +182,10 @@ function measureGardenTerrain(residents: HTMLDivElement | null): GardenTerrain |
 // Where the next egg's nest sits along the walking track.
 function nestPosition(residents: HTMLDivElement | null) {
   const terrain = measureGardenTerrain(residents)
-  if (!residents || !terrain) return 0.25
-  return walkerPosition(terrain, residents.clientWidth / GARDEN_WIDTH * 0.58 + 24, WALKER_GUESS)
+  const spot = residents?.closest('.garden-scene')?.querySelector('.garden-nest-spot')
+  if (!residents || !terrain || !spot) return 0.25
+  const scale = residents.getBoundingClientRect().width / residents.clientWidth || 1
+  return walkerPosition(terrain, (spot.getBoundingClientRect().left - residents.getBoundingClientRect().left) / scale + 24, WALKER_GUESS)
 }
 
 function toGardenPoint(residents: HTMLElement, clientX: number, clientY: number) {
@@ -1201,7 +1203,8 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
             onClose={() => setInspectedPet(undefined)} />}
         </header>
 
-        <div ref={scene} className="garden-scene" data-time={time} data-holiday={holiday} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
+        <div ref={scene} className="garden-scene" data-time={time}
+          style={{ '--garden-widest-visitor': state?.kind === 'pet' ? `${GARDEN_WIDEST_VISITOR}px` : undefined } as CSSProperties} data-holiday={holiday} data-rub={rubMode} data-feed={feedMode} data-grab={grabMode}
           data-dragging={dragging} data-weather={weather} data-snow={snowy} tabIndex={0} role="region"
           aria-label={`Garden landscape, ${WEATHER_NAMES[weather].toLowerCase()} day`}
           onPointerDownCapture={touchDown} onPointerMoveCapture={touchMove}
@@ -1315,6 +1318,7 @@ export function Garden({ state, onChange, onClose, renderAnimal, progressData, r
               <GardenResidents pets={pets} skills={skills} entering={admittedPet} now={now} time={time} holding={holdingPet} happy={happyPet}
                 celebrating={celebrating} treated={treated} inspected={inspectedPet} feeding={feedMode} grabbing={grabMode}
                 lovers={lovers} courting={courting} onCourted={finishCourtship} onEat={recordCare} renderAnimal={renderAnimal} />
+              <i className="garden-nest-spot" aria-hidden="true" />
               {incubating.map((egg, index) => (
                 <div className="garden-nest" key={egg.id} style={{
                   '--nest-left': `${58 + (index % 5) * 7}cqw`, '--nest-rise': `${Math.floor(index / 5) * 2.5}rem`,

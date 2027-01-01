@@ -158,13 +158,18 @@ export const GARDEN_SPECIES = [
   [118, 4, 14], [154, 5, 16], [104, 4, 12], [184, 6, 20],
 ] as const
 
+const GARDEN_STAGE_SCALE = { Baby: 0.53, Juvenile: 0.76, Adult: 1 } as const
+
+// Visitors arrive as juveniles, so this is the widest any visitor at the gate can be.
+export const GARDEN_WIDEST_VISITOR = Math.max(...GARDEN_SPECIES.map(([adultWidth]) => Math.round(adultWidth * GARDEN_STAGE_SCALE.Juvenile)))
+
 export function getGardenGrowth(pet: GardenPet, now: number) {
   const [adultWidth, juvenileDays, adultDays] = GARDEN_SPECIES[pet.animalId]
   const age = Math.max(0, now - pet.hatchedAt)
   const stage = age >= adultDays * GARDEN_DAY_MS ? 'Adult' : age >= juvenileDays * GARDEN_DAY_MS ? 'Juvenile' : 'Baby'
   return {
     stage,
-    width: Math.round(adultWidth * (stage === 'Baby' ? 0.53 : stage === 'Juvenile' ? 0.76 : 1)),
+    width: Math.round(adultWidth * GARDEN_STAGE_SCALE[stage]),
     nextStageAt: stage === 'Adult' ? undefined : pet.hatchedAt + (stage === 'Baby' ? juvenileDays : adultDays) * GARDEN_DAY_MS,
   }
 }

@@ -49,7 +49,7 @@ export const furnitureSize = (item: Furniture) => PLACES[item][1]
 
 export function furnitureStyle(item: Furniture): CSSProperties {
   const [left, size] = PLACES[item]
-  return { left: `${left}cqw`, width: `clamp(${size * 0.4}rem, ${size * 1.1}cqw, ${size * 0.95}rem)` }
+  return { left: `calc(${left}cqw + var(--garden-gate-room))`, width: `clamp(${size * 0.4}rem, ${size * 1.1}cqw, ${size * 0.95}rem)` }
 }
 
 // An invisible block from a seat's top down to the ground, measured by the Garden so animals can climb up and sit.
